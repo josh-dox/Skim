@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Skim",
-  "version": "0.14.1",
+  "version": "0.15.0",
   "description": "See what a YouTube video is really about before you click: free on-device AI summary, search match and clickbait rating on hover.",
   "minimum_chrome_version": "138",
   "permissions": [
@@ -55,5 +55,14 @@
     "32": "icons/icon32.png",
     "48": "icons/icon48.png",
     "128": "icons/icon128.png"
+  },
+  "commands": {
+    "toggle-skim": {
+      "suggested_key": {
+        "default": "Alt+Shift+S",
+        "mac": "Alt+Shift+S"
+      },
+      "description": "Turn Skim on or off"
+    }
   }
 }

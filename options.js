@@ -224,7 +224,7 @@ $("setup").addEventListener("click", async () => {
 // ---------- Memory ----------
 async function countCache() {
   const all = await chrome.storage.local.get(null);
-  const n = Object.keys(all).filter((k) => k.startsWith("skim:")).length;
+  const n = Object.keys(all).filter((k) => k.startsWith("skim:") && !k.includes(":vid:")).length;
   $("cacheCount").textContent = n === 1 ? "1 video remembered." : `${n} videos remembered.`;
 }
 

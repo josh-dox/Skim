@@ -175,3 +175,44 @@ def test_nothing_is_read_before_consent(browser):
     welcome.click("#agree")
     page.wait_for_timeout(2500)
     assert any(c.startswith("GOOD123:") for c in chips(page)), "agreeing turns Skim on straight away"
+
+
+def test_known_videos_are_reused_across_pages_and_searches(browser):
+    open_youtube(browser)  # search: both videos get full summaries
+    full_requests = len(fake_search.gem)
+    home = open_youtube(browser, url="https://www.youtube.com/")
+    assert len(fake_search.gem) == full_requests, "the home page should reuse remembered summaries"
+    assert any(c.startswith("GOOD123:") for c in chips(home))
+    open_youtube(browser, url="https://www.youtube.com/results?search_query=study+plan")
+    new_prompts = fake_search.PROMPTS[full_requests:]
+    assert new_prompts and all("WHAT THE VIDEO COVERS" in p for p in new_prompts), "a new search only asks the match questions"
+
+
+def test_report_link_has_details_but_no_private_data(browser):
+    from urllib.parse import unquote
+    page = open_youtube(browser)
+    page.locator("ytd-video-renderer:has(a[href*=GOOD123])").hover()
+    page.wait_for_selector("#yhb-panel .yhb-report", timeout=5000)
+    url = unquote(page.get_attribute("#yhb-panel .yhb-report", "href"))
+    assert url.startswith("https://github.com/josh-dox/Skim/issues/new")
+    assert "Skim: v" in url and "Page type: search" in url
+    assert "test-key" not in url and "time management" not in url and "time+management" not in url
+
+
+def test_page_status_is_reported(browser):
+    open_youtube(browser)
+    status = browser.worker.evaluate("""chrome.tabs.query({}).then(async (tabs) => {
+        for (const t of tabs) { try { return await chrome.tabs.sendMessage(t.id, {type: 'skim-status'}); } catch (e) {} }
+        return null; })""")
+    assert status and status["pageType"] == "search" and status["read"] >= 2 and status["cards"] >= 2
+
+
+def test_shortcut_toggles_skim(browser):
+    page = open_youtube(browser)
+    assert chips(page)
+    browser.worker.evaluate("toggleSkim()")
+    page.wait_for_timeout(1000)
+    assert chips(page) == [] and "paused" in page.inner_text("#skim-toast")
+    browser.worker.evaluate("toggleSkim()")
+    page.wait_for_timeout(2000)
+    assert chips(page), "turning Skim back on restores the chips"

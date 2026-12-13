@@ -81,8 +81,69 @@ $("openSettings").addEventListener("click", (event) => {
   window.close();
 });
 
+// ---------- How Skim is doing on the open YouTube tab ----------
+let pageHealth = null;
+
+async function checkPage() {
+  const el = $("pageStatus");
+  let tab;
+  try {
+    [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+    pageHealth = await chrome.tabs.sendMessage(tab.id, { type: "skim-status" });
+  } catch {
+    pageHealth = null;
+  }
+  el.hidden = false;
+  el.className = "status";
+  if (!pageHealth) {
+    el.textContent = "Open a YouTube page to see Skim at work here.";
+    return;
+  }
+  const h = pageHealth;
+  const videoPages = ["search", "home", "channel", "feed", "watch", "playlist"];
+  if (!settings.consented) {
+    el.hidden = true;
+  } else if (!h.enabled) {
+    el.textContent = "Skim is paused on YouTube.";
+  } else if (h.cards === 0 && h.secondsOnPage > 5 && videoPages.includes(h.pageType)) {
+    el.className = "status warn";
+    el.textContent = "Skim can't find any videos on this page. YouTube may have changed its layout. Please use Report a problem below.";
+  } else if (h.errors > 0 && h.read === 0) {
+    el.className = "status warn";
+    el.textContent = `Skim ran into a problem here: ${h.lastError || "unknown error"}`;
+  } else if (h.read >= 4 && h.noTranscript / h.read >= 0.5) {
+    el.className = "status warn";
+    el.textContent = `Most videos here had no transcript (${h.noTranscript} of ${h.read}), so their scores come from titles and descriptions only.`;
+  } else if (h.read > 0) {
+    el.className = "status ok";
+    el.textContent = `✓ Working: ${h.read} video${h.read === 1 ? "" : "s"} read on this page.`;
+  } else {
+    el.textContent = h.cards ? `Ready: ${h.cards} videos found. Hover one, or wait for pre-loading.` : "Waiting for videos to appear…";
+  }
+}
+
+$("report").addEventListener("click", (event) => {
+  event.preventDefault();
+  const h = pageHealth || {};
+  const body = [
+    "**What happened?**",
+    "<!-- Describe what you saw and what you expected. A screenshot helps. -->",
+    "",
+    "",
+    "**Details** (filled in by Skim; edit anything you don't want to share)",
+    `- Skim: v${chrome.runtime.getManifest().version}`,
+    `- Chrome: ${navigator.userAgent.match(/Chrome\/([\d.]+)/)?.[1] || "?"}`,
+    `- Engine: ${settings.engine === "gemini" ? "Gemini Flash" : "On-device"} · Strictness: ${settings.strictness}`,
+    pageHealth ? `- Page type: ${h.pageType} · Videos found: ${h.cards}, read: ${h.read}, without transcript: ${h.noTranscript}, errors: ${h.errors}` : "- Not on a YouTube page",
+    h.lastError ? `- Last error: ${h.lastError}` : ""
+  ].join("\n");
+  chrome.tabs.create({ url: `https://github.com/josh-dox/Skim/issues/new?title=${encodeURIComponent("Problem: ")}&body=${encodeURIComponent(body)}` });
+  window.close();
+});
+
 getSettings().then((loaded) => {
   settings = loaded;
   fillControls();
   updateDerived();
+  checkPage();
 });

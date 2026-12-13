@@ -50,6 +50,7 @@ def route(r):
         body=json.loads(r.request.post_data); PROMPTS.append(body["contents"][0]["parts"][0]["text"]); gem.append((u.split("/models/")[1], len(body["contents"][0]["parts"][0]["text"]), "responseJsonSchema" in body["generationConfig"]))
         ans={"verdict":"Clear weekly system","summary":"Explains planning.","promotion":"sponsor_segment","promo_note":"Sponsor read for a VPN","reason":"Gives a concrete weekly system that directly answers the search.","title_overpromises":"no","filler":"little","depth":"thorough","concrete_takeaways":4,"topic_match":"exact","answers_search_directly":True}
         return r.fulfill(body=json.dumps({"candidates":[{"content":{"parts":[{"text":json.dumps(ans)}]}}]}), content_type="application/json")
+    if u.rstrip("/").endswith("youtube.com"): return r.fulfill(body=RESULTS_HTML, content_type="text/html")  # home page
     if "/results" in u: return r.fulfill(body=RESULTS_HTML, content_type="text/html")
     if "/watch?v=" in u: watch_hits.append(u.split("v=")[1])
     if "/watch?v=GOOD123" in u: return r.fulfill(body=watch_html("GOOD123",True), content_type="text/html")

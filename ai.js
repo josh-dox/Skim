@@ -48,6 +48,23 @@ function buildSchema(hasQuery) {
   return { type: "object", properties, required: Object.keys(properties), additionalProperties: false };
 }
 
+// For a video Skim has already summarised, a new search only needs these few answers.
+function buildMatchSchema() {
+  const properties = {
+    topic_match: { type: "string", enum: ["exact", "related", "different"] },
+    answers_search_directly: { type: "boolean" },
+    answer_at: { type: "string" },
+    answer_label: { type: "string" },
+    reason: { type: "string" }
+  };
+  return { type: "object", properties, required: Object.keys(properties), additionalProperties: false };
+}
+
+// Callers pass either true/false (full questions, with or without a search) or a ready-made schema.
+function schemaFor(spec) {
+  return spec && typeof spec === "object" ? spec : buildSchema(Boolean(spec));
+}
+
 // A warm "base" session is kept around and cloned for each prompt.
 // Cloning skips the setup cost of creating a fresh session every time.
 let baseSession = null;
@@ -87,7 +104,7 @@ async function promptOnDevice(prompt, hasQuery) {
     ? await base.clone()
     : await LanguageModel.create({ ...MODEL_OPTIONS, initialPrompts: [{ role: "system", content: SYSTEM_PROMPT }] });
   try {
-    return await session.prompt(prompt, { responseConstraint: buildSchema(hasQuery) });
+    return await session.prompt(prompt, { responseConstraint: schemaFor(hasQuery) });
   } finally {
     session.destroy();
   }
@@ -106,7 +123,7 @@ async function promptGemini(prompt, hasQuery, apiKey, model) {
     generationConfig: {
       temperature: 0.2,
       responseMimeType: "application/json",
-      responseJsonSchema: buildSchema(hasQuery),
+      responseJsonSchema: schemaFor(hasQuery),
       // These questions don't need deep reasoning; less "thinking" means a much faster answer.
       thinkingConfig: { thinkingLevel: /lite/i.test(model || DEFAULT_GEMINI_MODEL) ? "minimal" : "low" }
     }

@@ -58,12 +58,61 @@ chrome.storage.onChanged.addListener(async (changes, area) => {
   if (area !== "sync" && !(area === "local" && (changes.geminiKey || changes.consented))) return;
   const before = appliedSettings;
   applySettings(await getSettings());
+  if (before && before.enabled !== appliedSettings.enabled && appliedSettings.consented) {
+    pageToast(appliedSettings.enabled ? "Skim is on" : "Skim is paused");
+  }
   if (!before || REDRAW_ON.some((key) => before[key] !== appliedSettings[key])) {
     resetPage();
   } else {
     fill(); // e.g. more videos at once, or pre-loading switched on
   }
 });
+
+// ---------- Health: what Skim has managed on this page (shown in the pop-up) ----------
+
+const health = { cards: 0, read: 0, noTranscript: 0, errors: 0, lastError: "", startedAt: Date.now() };
+
+function pageType() {
+  const path = location.pathname;
+  if (path === "/results") return "search";
+  if (path === "/") return "home";
+  if (path === "/watch") return "watch";
+  if (path.startsWith("/shorts")) return "shorts";
+  if (path.startsWith("/@") || path.startsWith("/channel") || path.startsWith("/c/")) return "channel";
+  if (path.startsWith("/playlist")) return "playlist";
+  if (path.startsWith("/feed")) return "feed";
+  return "other";
+}
+
+function resetHealth() {
+  Object.assign(health, { cards: 0, read: 0, noTranscript: 0, errors: 0, lastError: "", startedAt: Date.now() });
+}
+
+// The pop-up asks the open YouTube tab how things are going.
+chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
+  if (message?.type !== "skim-status") return;
+  sendResponse({
+    ...health,
+    cards: document.querySelectorAll("[data-skim-seen]").length,
+    pageType: pageType(),
+    secondsOnPage: Math.round((Date.now() - health.startedAt) / 1000),
+    enabled: skimEnabled
+  });
+});
+
+// A short note on the page when Skim is switched on or off (e.g. with the keyboard shortcut).
+function pageToast(text) {
+  let t = document.getElementById("skim-toast");
+  if (!t) {
+    t = document.createElement("div");
+    t.id = "skim-toast";
+    document.body.appendChild(t);
+  }
+  t.textContent = text;
+  t.classList.add("show");
+  clearTimeout(pageToast.timer);
+  pageToast.timer = setTimeout(() => t.classList.remove("show"), 1800);
+}
 
 // ---------- Helpers ----------
 
@@ -413,9 +462,22 @@ function getSummary(videoId, query, priority = false) {
 
   pending.set(key, job);
   job.then((result) => {
-    if (result && !result.error && !result.needsData) badgeCards(videoId, result);
-    else clearPendingBadges(videoId);
-  }).catch(() => clearPendingBadges(videoId));
+    if (result && !result.error && !result.needsData) {
+      health.read++;
+      if (result.hadTranscript === false) health.noTranscript++;
+      badgeCards(videoId, result);
+    } else {
+      if (result?.error) {
+        health.errors++;
+        health.lastError = result.error;
+      }
+      clearPendingBadges(videoId);
+    }
+  }).catch((err) => {
+    health.errors++;
+    health.lastError = err?.message || String(err);
+    clearPendingBadges(videoId);
+  });
   job.finally(() => pending.delete(key)).catch(() => {}); // the job's own caller handles errors
   return job;
 }
@@ -558,6 +620,7 @@ setInterval(() => extensionAlive() && registerNewCards(), 3000); // cheap safety
 
 // YouTube is a single-page app: start fresh when the page or search changes.
 function resetPage(delay = 0) {
+  resetHealth();
   queue.length = 0;
   queued = new Set();
   results = new Map();
@@ -703,7 +766,8 @@ function renderLoading(card) {
 }
 
 function renderError(message) {
-  ensurePanel().replaceChildren(panelHeader(), el("div", "yhb-error", message));
+  health.lastError = message;
+  ensurePanel().replaceChildren(panelHeader(), el("div", "yhb-error", message), reportLink({}));
 }
 
 function scoreRow(label, value, invert = false) {
@@ -771,6 +835,48 @@ function feedbackRow(result) {
   return row;
 }
 
+// "Report a problem": opens a pre-filled GitHub issue the user reviews before posting.
+// It includes technical details only: never the API key, search words or browsing history.
+const ISSUES_URL = "https://github.com/josh-dox/Skim/issues/new";
+
+function problemReportUrl(extra = {}) {
+  let version = "?";
+  try {
+    version = chrome.runtime.getManifest().version;
+  } catch {
+    // stale tab
+  }
+  const chrome_ = navigator.userAgent.match(/Chrome\/([\d.]+)/)?.[1] || "?";
+  const lines = [
+    "**What happened?**",
+    "<!-- Describe what you saw and what you expected. A screenshot helps. -->",
+    "",
+    "",
+    "**Details** (filled in by Skim; edit anything you don't want to share)",
+    `- Skim: v${version}`,
+    `- Chrome: ${chrome_}`,
+    `- Page type: ${pageType()}`,
+    `- Videos found: ${document.querySelectorAll("[data-skim-seen]").length}, read: ${health.read}, without transcript: ${health.noTranscript}, errors: ${health.errors}`,
+    ...Object.entries(extra).filter(([, v]) => v).map(([k, v]) => `- ${k}: ${v}`),
+    health.lastError ? `- Last error: ${health.lastError}` : ""
+  ].filter((line) => line !== null);
+  return `${ISSUES_URL}?title=${encodeURIComponent("Problem: ")}&body=${encodeURIComponent(lines.join("\n"))}`;
+}
+
+function reportLink(result) {
+  const a = document.createElement("a");
+  a.className = "yhb-report";
+  a.textContent = "Report a problem";
+  a.target = "_blank";
+  a.rel = "noopener";
+  a.href = problemReportUrl({
+    "Video": activeVideoId ? `https://www.youtube.com/watch?v=${activeVideoId}` : "",
+    "Engine": result.engine,
+    "Transcript": result.hadTranscript === false ? `not found (${result.transcriptFailures || "no details"})` : `read via ${result.transcriptSource || "?"}`
+  });
+  return a;
+}
+
 function renderResult(result) {
   const nodes = [panelHeader(result.engine || "")];
   if (result.verdict) nodes.push(el("div", "yhb-verdict", result.verdict));
@@ -801,6 +907,7 @@ function renderResult(result) {
     nodes.push(el("div", "yhb-note yhb-ok", `✓ Read the transcript (${result.transcriptWords.toLocaleString()} words, via ${result.transcriptSource})`));
   }
   nodes.push(feedbackRow(result));
+  nodes.push(reportLink(result));
   if (showDiagnostics) {
     nodes.push(el("div", "yhb-note yhb-debug", result.cached ? "Remembered: shown instantly" : `Read in ${((result.elapsedMs || 0) / 1000).toFixed(1)}s`));
   }

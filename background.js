@@ -12,6 +12,51 @@ function cacheKey(videoId, query) {
   return `${CACHE_PREFIX}${videoId}:${query.trim().toLowerCase()}`;
 }
 
+// ---------- Remembering videos across searches ----------
+// A video's summary, verdict, clickbait, filler and promotion don't depend on what you searched.
+// They're saved once per video, so the home page and sidebar can show a known video with no new
+// request, and a new search only asks the short "does it match?" questions.
+const VIDEO_FIELDS = ["verdict", "summary", "promotion", "promo_note", "title_overpromises", "filler", "depth", "concrete_takeaways", "intro_ends_at"];
+const MATCH_BUDGETS = { gemini: 8000, nano: [3500, 2000, 1200] };
+
+function videoKey(videoId) {
+  return `${CACHE_PREFIX}vid:${videoId}`;
+}
+
+function pickVideoFields(answers) {
+  return Object.fromEntries(VIDEO_FIELDS.filter((k) => k in answers).map((k) => [k, answers[k]]));
+}
+
+function buildMatchPrompt(data, query, known, maxTranscriptChars) {
+  const minutes = Math.round((data.lengthSeconds || 0) / 60);
+  const transcript = (data.transcript || "").slice(0, maxTranscriptChars);
+  return `The viewer searched for: "${query}"
+
+TITLE: ${data.title}
+CHANNEL: ${data.channel}
+LENGTH: about ${minutes} minutes
+DESCRIPTION:
+${(data.description || "").slice(0, 600)}
+${data.chapters ? `\nCHAPTERS (set by the creator; prefer these times for answer_at):\n${data.chapters}\n` : ""}
+WHAT THE VIDEO COVERS (from an earlier summary): ${known.summary} Verdict: ${known.verdict}
+
+${transcript ? `TRANSCRIPT (may be cut short; [m:ss] markers show when each part is spoken):\n${transcript}` : "NO TRANSCRIPT AVAILABLE. Judge from the title, description and summary only, and be cautious."}
+
+Answer strictly about how well this video fits the search. When in doubt, choose the less flattering option.
+- topic_match: is the video about "${query}"? "exact" only if that is its main subject, "related" if it touches on it, "different" otherwise
+- answers_search_directly: true only if a viewer searching "${query}" would get a direct, usable answer from this video
+- answer_at: the [m:ss] marker where the video starts actually answering "${query}"; "" if it never does or there are no markers
+- answer_label: up to 8 words on what is said at answer_at; "" if answer_at is ""
+- reason: one short sentence (max 15 words) on how well the video fits "${query}"`;
+}
+
+// What to ask: the full set of questions, or just the match questions for a known video.
+function makeRequest(data, query, known) {
+  return known
+    ? { matchOnly: true, schema: buildMatchSchema(), prompt: (budget) => buildMatchPrompt(data, query, known, budget), budgets: MATCH_BUDGETS }
+    : { matchOnly: false, schema: Boolean(query), prompt: (budget) => buildPrompt(data, query, budget), budgets: { gemini: GEMINI_BUDGET, nano: TRANSCRIPT_BUDGETS } };
+}
+
 function buildPrompt(data, query, maxTranscriptChars) {
   const minutes = Math.round((data.lengthSeconds || 0) / 60);
   const transcript = (data.transcript || "").slice(0, maxTranscriptChars);
@@ -210,12 +255,12 @@ async function getEngine() {
 
 // Gemini Flash: paced under the per-minute limit. A "slow down" reply means wait and retry
 // (up to twice); only a used-up daily quota or a real error falls back to the on-device model.
-async function summarizeWithGemini(engine, videoId, priority, data, query) {
-  const prompt = buildPrompt(data, query, GEMINI_BUDGET);
+async function summarizeWithGemini(engine, videoId, priority, req) {
+  const prompt = req.prompt(req.budgets.gemini);
   for (let attempt = 0; ; attempt++) {
     try {
       const text = await scheduleGemini(videoId, priority || attempt > 0, () =>
-        promptGemini(prompt, Boolean(query), engine.key, engine.model)
+        promptGemini(prompt, req.schema, engine.key, engine.model)
       );
       return { answers: parseAnswers(text), engine: "Gemini Flash" };
     } catch (err) {
@@ -226,11 +271,11 @@ async function summarizeWithGemini(engine, videoId, priority, data, query) {
   }
 }
 
-async function summarizeWithRetries(data, query) {
+async function summarizeWithRetries(req) {
   let lastError;
-  for (const budget of TRANSCRIPT_BUDGETS) {
+  for (const budget of req.budgets.nano) {
     try {
-      const text = await runModel(buildPrompt(data, query, budget), Boolean(query));
+      const text = await runModel(req.prompt(budget), req.schema);
       return { answers: parseAnswers(text), engine: "On-device" };
     } catch (err) {
       lastError = err;
@@ -250,12 +295,19 @@ async function summarize({ videoId, query = "", data, priority = false }) {
   const { strictness, cacheDays } = await getSettings();
   const forDisplay = (stored) => ({ ...stored, ...scoreAnswers(stored.answers, stored.meta, query, strictness) });
 
-  const cached = (await chrome.storage.local.get(key))[key];
-  const fresh = cached?.answers && (cacheDays === 0 || Date.now() - cached.savedAt < cacheDays * 86400000);
-  if (fresh) {
+  const isFresh = (entry) => entry?.answers && (cacheDays === 0 || Date.now() - entry.savedAt < cacheDays * 86400000);
+  const vKey = videoKey(videoId);
+  const { [key]: cached, [vKey]: knownVideo } = await chrome.storage.local.get([key, vKey]);
+  if (isFresh(cached)) {
     bumpUsage("cached"); // a request saved
     return { ...forDisplay(cached), cached: true };
   }
+  // No search on this page (home, sidebar, channel): any earlier summary of the video will do.
+  if (!query && isFresh(knownVideo)) {
+    bumpUsage("cached");
+    return { ...forDisplay({ ...knownVideo, meta: { ...knownVideo.meta, coverage: 1 } }), cached: true };
+  }
+  const known = query && isFresh(knownVideo) ? knownVideo.answers : null;
 
   // First pass from the content script: no data yet, so ask it to fetch some.
   if (!data) return { needsData: true };
@@ -265,16 +317,17 @@ async function summarize({ videoId, query = "", data, priority = false }) {
   const job = (async () => {
     const started = Date.now();
     const engine = await getEngine();
+    const req = makeRequest(data, query, known);
     let result;
     if (engine.name === "gemini") {
       try {
-        result = await summarizeWithGemini(engine, videoId, priority, data, query);
+        result = await summarizeWithGemini(engine, videoId, priority, req);
         bumpUsage("gemini");
       } catch (err) {
         const daily = err.status === 429 && err.daily;
         if (daily) await chrome.storage.local.set({ geminiPausedUntil: Date.now() + GEMINI_DAILY_REST_MS });
         console.warn("[Skim] Gemini failed, using on-device AI:", err.message);
-        const backup = await onDeviceBackup(videoId, priority, data, query, daily
+        const backup = await onDeviceBackup(videoId, priority, req, daily
           ? "Today's free Gemini quota is used up, and on-device AI isn't available on this computer. Skim will try Gemini again in an hour."
           : err.status === 429
             ? "Gemini is busy (free per-minute limit), and on-device AI isn't available on this computer. Hover again in a moment."
@@ -284,16 +337,21 @@ async function summarize({ videoId, query = "", data, priority = false }) {
       }
     } else {
       result = engine.capped || engine.paused
-        ? await onDeviceBackup(videoId, priority, data, query, engine.capped
+        ? await onDeviceBackup(videoId, priority, req, engine.capped
           ? "You've reached today's Gemini cap, and on-device AI isn't available on this computer. Raise the cap in Skim's settings, or try again tomorrow."
           : "Today's free Gemini quota is used up, and on-device AI isn't available on this computer. Skim will try Gemini again in an hour.")
-        : await enqueueModel(videoId, priority, () => summarizeWithRetries(data, query));
+        : await enqueueModel(videoId, priority, () => summarizeWithRetries(req));
       if (engine.capped) result.engine = "On-device · your daily Gemini cap reached";
       if (engine.paused) result.engine = "On-device · Gemini quota used up today";
       bumpUsage("nano");
     }
-    const stored = { ...result, elapsedMs: Date.now() - started, meta: buildMeta(data, query), hadTranscript: Boolean(data.transcript), transcriptWords: data.transcriptWords || 0, transcriptSource: data.transcriptSource || null, transcriptFailures: data.transcriptFailures || "", savedAt: Date.now() };
-    await chrome.storage.local.set({ [key]: stored });
+    if (req.matchOnly) result.answers = { ...known, ...result.answers }; // remembered summary + fresh match
+    const stored = { ...result, matchOnly: req.matchOnly, elapsedMs: Date.now() - started, meta: buildMeta(data, query), hadTranscript: Boolean(data.transcript), transcriptWords: data.transcriptWords || 0, transcriptSource: data.transcriptSource || null, transcriptFailures: data.transcriptFailures || "", savedAt: Date.now() };
+    const writes = { [key]: stored };
+    if (!req.matchOnly) {
+      writes[vKey] = { ...stored, answers: pickVideoFields(stored.answers), meta: buildMeta(data, "") };
+    }
+    await chrome.storage.local.set(writes);
     if (++writesSincePrune >= 25) {
       writesSincePrune = 0;
       pruneCache();
@@ -311,14 +369,26 @@ async function summarize({ videoId, query = "", data, priority = false }) {
 
 // When Gemini can't be used, fall back to the on-device model; if that's unavailable too,
 // explain the Gemini problem rather than the on-device one.
-async function onDeviceBackup(videoId, priority, data, query, messageIfUnavailable) {
+async function onDeviceBackup(videoId, priority, req, messageIfUnavailable) {
   try {
-    return await enqueueModel(videoId, priority, () => summarizeWithRetries(data, query));
+    return await enqueueModel(videoId, priority, () => summarizeWithRetries(req));
   } catch (err) {
     if (/built-in AI|on-device AI|Chrome 138/i.test(err.message)) throw new Error(messageIfUnavailable);
     throw err;
   }
 }
+
+// ---------- Keyboard shortcut: Alt+Shift+S turns Skim on or off ----------
+
+async function toggleSkim() {
+  const { enabled } = await getSettings();
+  await chrome.storage.sync.set({ enabled: !enabled }); // open YouTube tabs react instantly
+  return !enabled;
+}
+
+chrome.commands.onCommand.addListener((command) => {
+  if (command === "toggle-skim") toggleSkim();
+});
 
 // ---------- Feedback (👍 / 👎) ----------
 

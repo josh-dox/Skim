@@ -119,3 +119,12 @@
 #yhb-panel .yhb-thanks { color: #5bd17a; }
 .skim-dim { opacity: 0.35; transition: opacity 0.2s; }
 .skim-dim:hover { opacity: 1; }
+
+#yhb-panel .yhb-report { display: block; margin-top: 8px; font-size: 11px; color: #888; text-decoration: underline; }
+#yhb-panel .yhb-report:hover { color: #ddd; }
+#skim-toast {
+  position: fixed; left: 50%; bottom: 32px; z-index: 1000000; transform: translate(-50%, 16px); opacity: 0;
+  padding: 9px 16px; border-radius: 999px; background: #1f1f1f; color: #fff; border: 1px solid #3a3a3a; border-top: 2px solid #f50c0c;
+  font: 600 13px/1.2 "Roboto", Arial, sans-serif; box-shadow: 0 8px 24px rgba(0,0,0,.4); transition: opacity .2s, transform .2s; pointer-events: none;
+}
+#skim-toast.show { opacity: 1; transform: translate(-50%, 0); }

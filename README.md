@@ -5,7 +5,7 @@
 <h3 align="center">See what a YouTube video is really about — before you click.</h3>
 
 <p align="center">
-  <img alt="Version" src="https://img.shields.io/badge/version-0.14.1-e50b0b?style=flat-square">
+  <img alt="Version" src="https://img.shields.io/badge/version-0.15.0-e50b0b?style=flat-square">
   <img alt="Chrome" src="https://img.shields.io/badge/Chrome-138%2B-e50b0b?style=flat-square&logo=googlechrome&logoColor=white">
   <img alt="Manifest V3" src="https://img.shields.io/badge/Manifest-V3-444?style=flat-square">
   <img alt="Free" src="https://img.shields.io/badge/cost-free-1f9d55?style=flat-square">
@@ -36,6 +36,9 @@ Skim is a Chrome extension that reads a video's transcript and tells you, in a g
 | **Your choice of AI** | Private on-device AI, or fast Gemini Flash with a free key. |
 | **Adjustable strictness** | Lenient, Balanced or Strict scoring, switchable at any time. |
 | **Quick controls** | Click Skim's toolbar icon to pause it, switch AI or strictness, and tune pre-loading. Changes apply instantly. |
+| **Remembers videos** | A video summarised once is instant everywhere else: the home page and sidebar reuse it, and a new search only asks the quick "does it match?" questions. |
+| **Keyboard shortcut** | <kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>S</kbd> turns Skim on or off (change it at `chrome://extensions/shortcuts`). |
+| **Status and problem reports** | The pop-up shows how Skim is doing on the open page and warns if YouTube's layout changes. "Report a problem" opens a pre-filled GitHub issue with technical details only. |
 | **Usage dashboard** | See today's requests, set a daily cap, and watch how much memory saves you. |
 
 ## ⚙️ Settings
@@ -137,6 +140,7 @@ Full details are in [PRIVACY.md](PRIVACY.md).
 - [x] Usage dashboard, daily cap and full settings page
 - [x] Jump to the moment a video answers your search
 - [x] Paced Gemini requests, reasons, chapters, ratings, welcome page, automated tests
+- [x] Remember videos across searches, keyboard shortcut, page status, problem reports
 - [ ] Measure accuracy against a labelled test set
 - [ ] Publish to the Chrome Web Store
 - [ ] Keyboard shortcut to toggle Skim
