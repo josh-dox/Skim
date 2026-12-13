@@ -216,3 +216,18 @@ def test_shortcut_toggles_skim(browser):
     browser.worker.evaluate("toggleSkim()")
     page.wait_for_timeout(2000)
     assert chips(page), "turning Skim back on restores the chips"
+
+
+def test_security_key_is_kept_from_youtube_pages_and_bad_messages_are_rejected(browser):
+    page = open_youtube(browser)
+    assert any("untrusted" in p for p in fake_search.PROMPTS), "prompts must flag video text as untrusted"
+    # Local storage (with the key) is restricted to Skim's own pages and worker.
+    assert browser.worker.evaluate("typeof chrome.storage.local.setAccessLevel") == "function"
+    popup = browser.new_page()
+    popup.goto(f"chrome-extension://{browser.extension_id}/popup.html")
+    page_settings = popup.evaluate("chrome.runtime.sendMessage({type: 'get-settings'})")
+    assert "geminiKey" not in page_settings and page_settings["hasGeminiKey"] is True
+    bad = popup.evaluate("chrome.runtime.sendMessage({type: 'summarize', videoId: '../../etc', query: 'x'})")
+    assert "error" in bad
+    # The YouTube script still works without ever seeing the key.
+    assert any(c.startswith("GOOD123:") for c in chips(page))

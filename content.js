@@ -44,7 +44,15 @@ function applySettings(settings) {
   appliedSettings = settings;
 }
 
-getSettings().then((settings) => {
+// Settings come from Skim's background, which leaves out the API key: this script runs inside
+// YouTube's page and never needs (or can read) the key.
+async function loadSettings() {
+  const settings = await chrome.runtime.sendMessage({ type: "get-settings" });
+  if (!settings) throw new Error("Couldn't load Skim's settings.");
+  return settings;
+}
+
+loadSettings().then((settings) => {
   applySettings(settings);
   if (prefetchEnabled) observeCards();
 });
@@ -53,11 +61,14 @@ getSettings().then((settings) => {
 // Settings that change what a chip says (strictness, engine, on/off, chips) redraw the page's chips;
 // remembered summaries are simply re-scored, so this doesn't cost extra AI requests.
 const REDRAW_ON = ["enabled", "consented", "strictness", "engine", "showBadges", "dimPoor"];
-chrome.storage.onChanged.addListener(async (changes, area) => {
+async function onSettingsChanged() {
   if (!extensionAlive()) return;
-  if (area !== "sync" && !(area === "local" && (changes.geminiKey || changes.consented))) return;
   const before = appliedSettings;
-  applySettings(await getSettings());
+  try {
+    applySettings(await loadSettings());
+  } catch {
+    return;
+  }
   if (before && before.enabled !== appliedSettings.enabled && appliedSettings.consented) {
     pageToast(appliedSettings.enabled ? "Skim is on" : "Skim is paused");
   }
@@ -66,6 +77,13 @@ chrome.storage.onChanged.addListener(async (changes, area) => {
   } else {
     fill(); // e.g. more videos at once, or pre-loading switched on
   }
+}
+
+chrome.storage.onChanged.addListener((_changes, area) => {
+  if (area === "sync") onSettingsChanged();
+});
+chrome.runtime.onMessage.addListener((message) => {
+  if (message?.type === "skim-settings-changed") onSettingsChanged(); // consent and other local-only settings
 });
 
 // ---------- Health: what Skim has managed on this page (shown in the pop-up) ----------
@@ -226,15 +244,19 @@ function pickTrack(tracks) {
 }
 
 // Turns YouTube's caption XML (either format) into plain text.
+// Captions sometimes contain leftover entities like &#39;. Decode them as plain text:
+// an inert parsed document, read with textContent, never inserted into the page.
+function decodeEntities(value) {
+  return value.includes("&") ? new DOMParser().parseFromString(value, "text/html").documentElement.textContent : value;
+}
+
 // Turns YouTube's caption XML (either format) into timed lines: [{ start: seconds, text }].
 function parseTimedTextXml(xml) {
   const doc = new DOMParser().parseFromString(xml, "text/xml");
-  const decoder = document.createElement("textarea");
   return [...doc.querySelectorAll("text, p")]
     .map((n) => {
-      decoder.innerHTML = n.textContent; // decodes leftover entities like &#39;
       const start = n.hasAttribute("start") ? parseFloat(n.getAttribute("start")) : Number(n.getAttribute("t") || 0) / 1000;
-      return { start: start || 0, text: cleanText(decoder.value) };
+      return { start: start || 0, text: cleanText(decodeEntities(n.textContent)) };
     })
     .filter((line) => line.text);
 }

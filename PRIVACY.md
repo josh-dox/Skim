@@ -19,7 +19,7 @@ Skim is a Chrome extension that summarises and scores YouTube videos. This polic
 - Your settings. Most settings sync through your Chrome profile like any extension's; your Gemini API key, if you add one, is kept on this computer only and never synced.
 - Saved summaries, so repeat views don't need the AI again. You choose how long they're kept, and you can clear them at any time in Skim's settings.
 - Daily usage counts (numbers only) for the usage dashboard, kept for two weeks.
-- Your 👍 / 👎 ratings, if you give any, kept on this computer until you remove Skim. You can export them from settings.
+- Your 👍 / 👎 ratings, if you give any, together with the video and the search words they were for, kept on this computer until you remove Skim. You can export them from settings.
 
 ## Where data goes
 

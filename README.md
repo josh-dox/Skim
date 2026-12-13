@@ -5,7 +5,7 @@
 <h3 align="center">See what a YouTube video is really about — before you click.</h3>
 
 <p align="center">
-  <img alt="Version" src="https://img.shields.io/badge/version-0.15.0-e50b0b?style=flat-square">
+  <img alt="Version" src="https://img.shields.io/badge/version-0.16.0-e50b0b?style=flat-square">
   <img alt="Chrome" src="https://img.shields.io/badge/Chrome-138%2B-e50b0b?style=flat-square&logo=googlechrome&logoColor=white">
   <img alt="Manifest V3" src="https://img.shields.io/badge/Manifest-V3-444?style=flat-square">
   <img alt="Free" src="https://img.shields.io/badge/cost-free-1f9d55?style=flat-square">
@@ -125,10 +125,10 @@ pip install pytest playwright && python -m playwright install chromium && pytest
 
 - **On-device mode:** everything stays on your computer. Nothing is sent anywhere.
 - **Gemini Flash mode:** the video's title, description and transcript excerpt (never your identity or browsing history) are sent to Google's Gemini API using *your own* key. On the free tier, Google may use that data to improve its products.
-- Your API key stays on your computer (it is never synced to your Google account) and is only ever sent to Google's Gemini API.
+- Your API key stays on your computer (it is never synced to your Google account), is hidden from the script that runs inside YouTube pages, and is only ever sent to Google's Gemini API.
 - Skim has no server, no accounts, no analytics and no tracking.
 
-Full details are in [PRIVACY.md](PRIVACY.md).
+Full details are in [PRIVACY.md](PRIVACY.md). For how Skim is secured, and how to report a vulnerability privately, see [SECURITY.md](SECURITY.md).
 
 ## 🗺️ Roadmap
 
