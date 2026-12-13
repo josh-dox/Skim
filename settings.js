@@ -1,6 +1,7 @@
 // settings.js — every user setting and its default, shared by all parts of Skim.
 
 const SKIM_DEFAULTS = {
+  enabled: true,             // master switch, in the toolbar pop-up
   engine: "nano",            // "nano" (on-device) or "gemini"
   geminiKey: "",
   geminiModel: "",           // blank = default model

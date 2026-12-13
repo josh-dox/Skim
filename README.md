@@ -5,7 +5,7 @@
 <h3 align="center">See what a YouTube video is really about — before you click.</h3>
 
 <p align="center">
-  <img alt="Version" src="https://img.shields.io/badge/version-0.10.0-e50b0b?style=flat-square">
+  <img alt="Version" src="https://img.shields.io/badge/version-0.11.0-e50b0b?style=flat-square">
   <img alt="Chrome" src="https://img.shields.io/badge/Chrome-138%2B-e50b0b?style=flat-square&logo=googlechrome&logoColor=white">
   <img alt="Manifest V3" src="https://img.shields.io/badge/Manifest-V3-444?style=flat-square">
   <img alt="Free" src="https://img.shields.io/badge/cost-free-1f9d55?style=flat-square">
@@ -32,6 +32,7 @@ Skim is a Chrome extension that reads a video's transcript and tells you, in a g
 | **Pre-loading** | Summarises the videos on screen in the background, and keeps going as you scroll, so answers are waiting before you hover. |
 | **Your choice of AI** | Private on-device AI, or fast Gemini Flash with a free key. |
 | **Adjustable strictness** | Lenient, Balanced or Strict scoring, switchable at any time. |
+| **Quick controls** | Click Skim's toolbar icon to pause it, switch AI or strictness, and tune pre-loading. Changes apply instantly. |
 | **Usage dashboard** | See today's requests, set a daily cap, and watch how much memory saves you. |
 
 ## ⚙️ Settings
@@ -59,7 +60,7 @@ Skim isn't on the Chrome Web Store yet. To try it now:
 1. **Get the code:** `git clone https://github.com/josh-dox/Skim.git` (or download the ZIP and unzip it).
 2. Open `chrome://extensions` and switch on **Developer mode** (top right).
 3. Click **Load unpacked** and choose the `Skim` folder.
-4. Click Skim's icon to open settings, then either:
+4. Click Skim's icon, then **Full settings →**, and either:
    - **On-device:** press **Set up on-device AI** and let Chrome download its model once, or
    - **Gemini Flash:** pick it, and paste a free key from [Google AI Studio](https://aistudio.google.com/apikey).
 5. Search for something on YouTube and watch the chips appear.
@@ -95,7 +96,8 @@ Small AI models rate almost everything 8 or 9 when asked for a number, so Skim n
 | `ai.js` | Chrome's on-device Prompt API and the Gemini API |
 | `scoring.js` | Turns the AI's answers into strict 0–10 scores |
 | `offscreen.html/js` | Runs the on-device model when the service worker can't |
-| `options.html/css/js` | The settings page |
+| `popup.html/css/js` | The toolbar pop-up with quick controls |
+| `options.html/css/js` | The full settings page |
 | `styles.css` | The hover panel and chips |
 
 ## 🔒 Privacy

@@ -26,16 +26,41 @@ let showBadges = true;
 let showDiagnostics = false;
 let prefetchOnScroll = true;
 
-getSettings().then((settings) => {
-  prefetchEnabled = settings.prefetch && settings.prefetchCount > 0;
+let skimEnabled = true;
+let appliedSettings = null;
+
+function applySettings(settings) {
+  skimEnabled = settings.enabled;
+  prefetchEnabled = settings.enabled && settings.prefetch && settings.prefetchCount > 0;
   PREFETCH_LIMIT = settings.prefetchCount;
   HOVER_DELAY_MS = settings.hoverDelay;
   panelSide = settings.panelSide;
   showDiagnostics = settings.showDiagnostics;
   prefetchOnScroll = settings.prefetchOnScroll;
   showBadges = settings.showBadges;
-  if (settings.engine === "gemini") MAX_TRANSCRIPT_CHARS = 20000; // cloud model reads more, still fast
+  MAX_TRANSCRIPT_CHARS = settings.engine === "gemini" ? 20000 : 6000; // cloud model reads more, still fast
+  appliedSettings = settings;
+}
+
+getSettings().then((settings) => {
+  applySettings(settings);
   if (prefetchEnabled) observeCards();
+});
+
+// Changes from the toolbar pop-up or settings page apply to this page straight away.
+// Settings that change what a chip says (strictness, engine, on/off, chips) redraw the page's chips;
+// remembered summaries are simply re-scored, so this doesn't cost extra AI requests.
+const REDRAW_ON = ["enabled", "strictness", "engine", "showBadges"];
+chrome.storage.onChanged.addListener(async (changes, area) => {
+  if (!extensionAlive()) return;
+  if (area !== "sync" && !(area === "local" && changes.geminiKey)) return;
+  const before = appliedSettings;
+  applySettings(await getSettings());
+  if (!before || REDRAW_ON.some((key) => before[key] !== appliedSettings[key])) {
+    resetPage();
+  } else {
+    fill(); // e.g. more videos at once, or pre-loading switched on
+  }
 });
 
 // ---------- Helpers ----------
@@ -515,15 +540,17 @@ function observeCards() {
 setInterval(() => extensionAlive() && registerNewCards(), 3000); // cheap safety net: only touches new cards
 
 // YouTube is a single-page app: start fresh when the page or search changes.
-document.addEventListener("yt-navigate-finish", () => {
+function resetPage(delay = 0) {
   queue.length = 0;
   queued = new Set();
   results = new Map();
   startedOnPage = 0;
   hidePanel();
   document.querySelectorAll(".skim-badge").forEach((b) => b.remove());
-  setTimeout(observeCards, 500);
-});
+  setTimeout(observeCards, delay);
+}
+
+document.addEventListener("yt-navigate-finish", () => resetPage(500));
 
 // ---------- Badges: a small chip on each thumbnail ----------
 
@@ -732,7 +759,7 @@ function hidePanel() {
 // ---------- Hover ----------
 
 async function handleHover(card) {
-  if (isAd(card)) return;
+  if (!skimEnabled || isAd(card)) return;
   const videoId = getVideoId(card);
   if (!videoId || videoId === activeVideoId) return;
   activeVideoId = videoId;

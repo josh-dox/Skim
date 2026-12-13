@@ -283,5 +283,4 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
   return true; // keep the message channel open for the async reply
 });
 
-// Clicking the toolbar icon opens settings.
-chrome.action.onClicked.addListener(() => chrome.runtime.openOptionsPage());
+// Clicking the toolbar icon opens popup.html (set in the manifest).

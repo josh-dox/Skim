@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Skim</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <header class="head">
+    <img src="icons/icon48.png" alt="" width="30" height="30">
+    <div class="head-text">
+      <strong>Skim</strong>
+      <span id="stateText">On for YouTube</span>
+    </div>
+    <label class="switch switch-light" title="Turn Skim on or off">
+      <input type="checkbox" data-setting="enabled" aria-label="Skim on or off"><span></span>
+    </label>
+  </header>
+
+  <main id="body">
+    <section class="usage">
+      <div><b id="statGemini">0</b><span>Gemini</span></div>
+      <div><b id="statNano">0</b><span>On-device</span></div>
+      <div><b id="statCached">0</b><span>From memory</span></div>
+    </section>
+    <p class="cap" id="capText" hidden></p>
+
+    <section class="row-block">
+      <label class="label">AI engine</label>
+      <div class="segmented">
+        <label><input type="radio" name="engine" value="nano" data-setting="engine"><span>On-device</span></label>
+        <label><input type="radio" name="engine" value="gemini" data-setting="engine"><span>Gemini Flash</span></label>
+      </div>
+      <p class="note warn" id="keyWarning" hidden>Add a Gemini key in full settings to use this.</p>
+    </section>
+
+    <section class="row-block">
+      <label class="label">Strictness</label>
+      <div class="segmented">
+        <label><input type="radio" name="strictness" value="lenient" data-setting="strictness"><span>Lenient</span></label>
+        <label><input type="radio" name="strictness" value="balanced" data-setting="strictness"><span>Balanced</span></label>
+        <label><input type="radio" name="strictness" value="strict" data-setting="strictness"><span>Strict</span></label>
+      </div>
+    </section>
+
+    <section class="row-block">
+      <div class="row">
+        <label class="label">Pre-loading</label>
+        <label class="switch"><input type="checkbox" data-setting="prefetch" aria-label="Pre-loading"><span></span></label>
+      </div>
+      <div id="prefetchControls">
+        <div class="slider-head"><span>Videos at once</span><output id="prefetchCountOut">5</output></div>
+        <input type="range" min="1" max="15" step="1" id="prefetchCount" data-setting="prefetchCount" aria-label="Videos to pre-load at once">
+        <div class="row small">
+          <span>Keep going as I scroll</span>
+          <label class="switch switch-sm"><input type="checkbox" data-setting="prefetchOnScroll" aria-label="Keep pre-loading as I scroll"><span></span></label>
+        </div>
+      </div>
+    </section>
+
+    <section class="row-block">
+      <div class="row">
+        <label class="label">Score chips on thumbnails</label>
+        <label class="switch"><input type="checkbox" data-setting="showBadges" aria-label="Score chips on thumbnails"><span></span></label>
+      </div>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <span id="saved" class="saved"></span>
+    <a href="#" id="openSettings">Full settings →</a>
+  </footer>
+
+  <script src="settings.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>

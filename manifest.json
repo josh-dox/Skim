@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Skim",
-  "version": "0.10.0",
+  "version": "0.11.0",
   "description": "See what a YouTube video is really about before you click: free on-device AI summary, search match and clickbait rating on hover.",
   "minimum_chrome_version": "138",
   "permissions": [
@@ -42,7 +42,8 @@
   ],
   "options_page": "options.html",
   "action": {
-    "default_title": "Skim settings",
+    "default_title": "Skim",
+    "default_popup": "popup.html",
     "default_icon": {
       "16": "icons/icon16.png",
       "32": "icons/icon32.png",
