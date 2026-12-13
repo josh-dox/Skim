@@ -57,3 +57,20 @@
 
 #yhb-panel .yhb-ok { color: #5bd17a; }
 #yhb-panel .yhb-debug { margin-top: 4px; font-family: monospace; font-size: 10px; color: #777; }
+
+.skim-badge {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  z-index: 5;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font: 600 11px/18px "Roboto", Arial, sans-serif;
+  color: #fff;
+  background: rgba(20, 20, 20, 0.85);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  pointer-events: none;
+}
+.skim-badge::before { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 5px; vertical-align: 0; background: #f2c14e; }
+.skim-badge[data-level="good"]::before { background: #5bd17a; }
+.skim-badge[data-level="bad"]::before { background: #ff6b6b; }

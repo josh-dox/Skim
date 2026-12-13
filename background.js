@@ -85,6 +85,38 @@ async function runModel(prompt, hasQuery) {
   return reply.text;
 }
 
+// The on-device model works best one prompt at a time, so prompts wait in a queue.
+// Whatever the user is hovering over goes to the front.
+const modelQueue = [];
+let modelBusy = false;
+
+function enqueueModel(videoId, priority, task) {
+  return new Promise((resolve, reject) => {
+    const item = { videoId, task, resolve, reject };
+    priority ? modelQueue.unshift(item) : modelQueue.push(item);
+    drainModelQueue();
+  });
+}
+
+function prioritize(videoId) {
+  const i = modelQueue.findIndex((item) => item.videoId === videoId);
+  if (i > 0) modelQueue.unshift(...modelQueue.splice(i, 1));
+}
+
+async function drainModelQueue() {
+  if (modelBusy) return;
+  modelBusy = true;
+  while (modelQueue.length) {
+    const item = modelQueue.shift();
+    try {
+      item.resolve(await item.task());
+    } catch (err) {
+      item.reject(err);
+    }
+  }
+  modelBusy = false;
+}
+
 async function summarizeWithRetries(data, query) {
   let lastError;
   for (const budget of TRANSCRIPT_BUDGETS) {
@@ -103,7 +135,7 @@ async function summarizeWithRetries(data, query) {
 
 // ---------- Messages from the content script ----------
 
-async function summarize({ videoId, query = "", data }) {
+async function summarize({ videoId, query = "", data, priority = false }) {
   const key = cacheKey(videoId, query);
 
   const cached = (await chrome.storage.local.get(key))[key];
@@ -115,7 +147,7 @@ async function summarize({ videoId, query = "", data }) {
   if (inFlight.has(key)) return inFlight.get(key);
 
   const job = (async () => {
-    const result = await summarizeWithRetries(data, query);
+    const result = await enqueueModel(videoId, priority, () => summarizeWithRetries(data, query));
     const stored = { ...result, hadTranscript: Boolean(data.transcript), transcriptWords: data.transcriptWords || 0, transcriptSource: data.transcriptSource || null, transcriptFailures: data.transcriptFailures || "", savedAt: Date.now() };
     await chrome.storage.local.set({ [key]: stored });
     return stored;
@@ -130,6 +162,10 @@ async function summarize({ videoId, query = "", data }) {
 }
 
 chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
+  if (message?.type === "prioritize") {
+    prioritize(message.videoId);
+    return;
+  }
   if (message?.type !== "summarize") return;
   summarize(message)
     .then(sendResponse)

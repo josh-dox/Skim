@@ -5,7 +5,8 @@
 
 const HOVER_DELAY_MS = 350; // short pause so quick mouse passes don't trigger anything
 const MAX_TRANSCRIPT_CHARS = 6000; // smaller input = much faster on-device model
-const PREFETCH_LIMIT = 8; // how many on-screen videos to pre-load per page
+const PREFETCH_LIMIT = 10; // how many on-screen videos to pre-load per page
+const PREFETCH_CONCURRENCY = 3; // page/transcript downloads in parallel (the AI itself runs one at a time)
 
 // YouTube uses different card elements on different pages (search, home, sidebar).
 const CARD_SELECTORS = [
@@ -243,7 +244,7 @@ async function fetchVideoData(videoId) {
 
 const pending = new Map(); // videoId+query -> promise, so hover can join a pre-load already running
 
-function getSummary(videoId, query) {
+function getSummary(videoId, query, priority = false) {
   if (!chrome.runtime?.id) {
     return Promise.resolve({ error: "Skim was updated. Refresh this page to use the new version." });
   }
@@ -254,12 +255,15 @@ function getSummary(videoId, query) {
     let result = await chrome.runtime.sendMessage({ type: "summarize", videoId, query });
     if (result?.needsData) {
       const data = await fetchVideoData(videoId);
-      result = await chrome.runtime.sendMessage({ type: "summarize", videoId, query, data });
+      result = await chrome.runtime.sendMessage({ type: "summarize", videoId, query, data, priority });
     }
     return result;
   })();
 
   pending.set(key, job);
+  job.then((result) => {
+    if (result && !result.error && !result.needsData) badgeCards(videoId, result);
+  }).catch(() => {});
   job.finally(() => pending.delete(key));
   return job;
 }
@@ -268,7 +272,7 @@ function getSummary(videoId, query) {
 
 const queue = [];
 let queued = new Set();
-let pumping = false;
+let workers = 0;
 
 function enqueue(videoId) {
   if (!videoId || queued.has(videoId) || queued.size >= PREFETCH_LIMIT) return;
@@ -277,18 +281,54 @@ function enqueue(videoId) {
   pump();
 }
 
-async function pump() {
-  if (pumping) return;
-  pumping = true;
-  while (queue.length) {
+function pump() {
+  while (workers < PREFETCH_CONCURRENCY && queue.length) {
     const videoId = queue.shift();
-    try {
-      await getSummary(videoId, getSearchQuery());
-    } catch {
-      // ignore; hovering will show any error
-    }
+    workers++;
+    getSummary(videoId, getSearchQuery())
+      .catch(() => {}) // hovering will show any error
+      .finally(() => {
+        workers--;
+        pump();
+      });
   }
-  pumping = false;
+}
+
+// ---------- Badges: a small chip on each thumbnail once its summary is ready ----------
+
+function badgeInfo(result) {
+  if (result.match_score !== null && result.match_score !== undefined) {
+    const v = result.match_score;
+    return { text: `${v}/10 match`, level: v >= 7 ? "good" : v <= 3 ? "bad" : "mid" };
+  }
+  const v = result.clickbait_score ?? 5;
+  return { text: v >= 7 ? "Clickbait" : v <= 3 ? "Legit" : "So-so", level: v <= 3 ? "good" : v >= 7 ? "bad" : "mid" };
+}
+
+function badgeCards(videoId, result) {
+  const { text, level } = badgeInfo(result);
+  for (const card of document.querySelectorAll(CARD_SELECTORS)) {
+    if (getVideoId(card) !== videoId) continue;
+    const host = card.querySelector("ytd-thumbnail, a#thumbnail, yt-thumbnail-view-model, a[href*='/watch']") || card;
+    let badge = host.querySelector(":scope > .skim-badge");
+    if (!badge) {
+      badge = document.createElement("div");
+      badge.className = "skim-badge";
+      if (getComputedStyle(host).position === "static") host.style.position = "relative";
+      host.appendChild(badge);
+    }
+    badge.dataset.video = videoId;
+    badge.dataset.level = level;
+    badge.textContent = text;
+  }
+}
+
+// YouTube re-uses card elements; drop badges that now sit on a different video.
+function clearStaleBadges() {
+  for (const badge of document.querySelectorAll(".skim-badge")) {
+    const card = badge.closest(CARD_SELECTORS);
+    if (!card || getVideoId(card) !== badge.dataset.video) badge.remove();
+  }
 }
 
 const visibility = new IntersectionObserver(
@@ -301,6 +341,7 @@ const visibility = new IntersectionObserver(
 );
 
 function observeCards() {
+  clearStaleBadges();
   if (!prefetchEnabled) return;
   for (const card of document.querySelectorAll(CARD_SELECTORS)) {
     if (!card.dataset.skimObserved) {
@@ -418,7 +459,8 @@ async function handleHover(card) {
 
   renderLoading(card);
   try {
-    const result = await getSummary(videoId, getSearchQuery());
+    chrome.runtime.sendMessage({ type: "prioritize", videoId }).catch(() => {});
+    const result = await getSummary(videoId, getSearchQuery(), true);
     if (activeVideoId !== videoId) return; // user moved on while we waited
     if (result?.error) return renderError(result.error);
     renderResult(result);
