@@ -101,11 +101,56 @@ function cleanText(text) {
 }
 
 // ---------- Transcripts ----------
+// Each method throws an Error with a short reason when it fails, so the panel can say what happened.
 
-// Method 1: YouTube's own transcript panel API (what the "Show transcript" button uses).
+function pickTrack(tracks) {
+  const en = tracks.filter((t) => t.languageCode?.startsWith("en"));
+  return en.find((t) => t.kind !== "asr") || en[0] || tracks[0];
+}
+
+// Turns YouTube's caption XML (either format) into plain text.
+function parseTimedTextXml(xml) {
+  const doc = new DOMParser().parseFromString(xml, "text/xml");
+  const nodes = [...doc.querySelectorAll("text, p")];
+  const decoder = document.createElement("textarea");
+  return cleanText(
+    nodes
+      .map((n) => {
+        decoder.innerHTML = n.textContent; // decodes leftover entities like &#39;
+        return decoder.value;
+      })
+      .join(" ")
+  );
+}
+
+// Method 1: ask YouTube's player API as the Android app does. Its caption links usually aren't blocked.
+async function transcriptFromAndroidPlayer(videoId, apiKey) {
+  const res = await fetch(`/youtubei/v1/player?prettyPrint=false${apiKey ? `&key=${apiKey}` : ""}`, {
+    method: "POST",
+    credentials: "omit",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      context: { client: { clientName: "ANDROID", clientVersion: "20.10.38", androidSdkVersion: 30, hl: "en" } },
+      videoId
+    })
+  });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const data = await res.json();
+  const tracks = data?.captions?.playerCaptionsTracklistRenderer?.captionTracks || [];
+  if (!tracks.length) throw new Error("no caption tracks");
+  const xmlRes = await fetch(pickTrack(tracks).baseUrl.replace("&fmt=srv3", ""), { credentials: "omit" });
+  if (!xmlRes.ok) throw new Error(`captions HTTP ${xmlRes.status}`);
+  const xml = await xmlRes.text();
+  if (!xml) throw new Error("empty captions");
+  const text = parseTimedTextXml(xml);
+  if (!text) throw new Error("no text in captions");
+  return text;
+}
+
+// Method 2: YouTube's transcript panel API (what the "Show transcript" button uses).
 async function transcriptFromPanel(initialData, clientVersion) {
   const params = findAll(initialData, "getTranscriptEndpoint")[0]?.params;
-  if (!params) return "";
+  if (!params) throw new Error("no transcript button");
   const res = await fetch("/youtubei/v1/get_transcript?prettyPrint=false", {
     method: "POST",
     credentials: "include",
@@ -119,46 +164,53 @@ async function transcriptFromPanel(initialData, clientVersion) {
       params
     })
   });
-  if (!res.ok) return "";
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
   const data = await res.json();
-  return cleanText(
+  const text = cleanText(
     findAll(data, "transcriptSegmentRenderer")
       .map((seg) => (seg.snippet?.runs || []).map((r) => r.text).join(""))
       .join(" ")
   );
+  if (!text) throw new Error("empty transcript");
+  return text;
 }
 
-// Method 2: the caption track URL from the player data (often blocked now, kept as a fallback).
+// Method 3: the web player's caption link (often blocked now).
 async function transcriptFromCaptions(player) {
   const tracks = player?.captions?.playerCaptionsTracklistRenderer?.captionTracks || [];
-  if (!tracks.length) return "";
-  const track = tracks.find((t) => t.languageCode?.startsWith("en")) || tracks[0];
-  const res = await fetch(track.baseUrl + "&fmt=json3");
-  if (!res.ok) return "";
-  const text = await res.text();
-  if (!text) return "";
-  const data = JSON.parse(text);
-  return cleanText(
-    (data.events || [])
+  if (!tracks.length) throw new Error("no caption tracks");
+  const res = await fetch(pickTrack(tracks).baseUrl + "&fmt=json3");
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const body = await res.text();
+  if (!body) throw new Error("empty (blocked)");
+  const text = cleanText(
+    (JSON.parse(body).events || [])
       .flatMap((e) => e.segs || [])
       .map((s) => s.utf8)
       .join("")
   );
+  if (!text) throw new Error("no text");
+  return text;
 }
 
-async function fetchTranscript(initialData, player, clientVersion) {
-  for (const method of [
-    () => transcriptFromPanel(initialData, clientVersion),
-    () => transcriptFromCaptions(player)
-  ]) {
+async function fetchTranscript(videoId, initialData, player, clientVersion, apiKey) {
+  const attempts = [
+    ["app", () => transcriptFromAndroidPlayer(videoId, apiKey)],
+    ["panel", () => transcriptFromPanel(initialData, clientVersion)],
+    ["captions", () => transcriptFromCaptions(player)]
+  ];
+  const failures = [];
+  for (const [name, method] of attempts) {
     try {
       const text = await method();
-      if (text) return text;
-    } catch {
-      // try the next method
+      console.debug(`[Skim] transcript via ${name} for ${videoId}`);
+      return { text, source: name, failures };
+    } catch (err) {
+      failures.push(`${name}: ${err.message}`);
     }
   }
-  return "";
+  console.debug(`[Skim] no transcript for ${videoId}`, failures);
+  return { text: "", source: null, failures };
 }
 
 async function fetchVideoData(videoId) {
@@ -170,8 +222,10 @@ async function fetchVideoData(videoId) {
   const clientVersion =
     html.match(/"INNERTUBE_CLIENT_VERSION":"([^"]+)"/)?.[1] || "2.20250101.00.00";
 
+  const apiKey = html.match(/"INNERTUBE_API_KEY":"([^"]+)"/)?.[1] || "";
+
   const details = player.videoDetails || {};
-  const transcript = await fetchTranscript(initialData, player, clientVersion);
+  const { text: transcript, source, failures } = await fetchTranscript(videoId, initialData, player, clientVersion, apiKey);
 
   return {
     title: details.title || "",
@@ -179,7 +233,9 @@ async function fetchVideoData(videoId) {
     lengthSeconds: Number(details.lengthSeconds || 0),
     description: (details.shortDescription || "").slice(0, 1500),
     transcript: sampleText(transcript, MAX_TRANSCRIPT_CHARS),
-    transcriptWords: transcript ? transcript.split(" ").length : 0
+    transcriptWords: transcript ? transcript.split(" ").length : 0,
+    transcriptSource: source,
+    transcriptFailures: failures.join("; ")
   };
 }
 
@@ -188,6 +244,9 @@ async function fetchVideoData(videoId) {
 const pending = new Map(); // videoId+query -> promise, so hover can join a pre-load already running
 
 function getSummary(videoId, query) {
+  if (!chrome.runtime?.id) {
+    return Promise.resolve({ error: "Skim was updated. Refresh this page to use the new version." });
+  }
   const key = `${videoId}|${query}`;
   if (pending.has(key)) return pending.get(key);
 
@@ -338,8 +397,9 @@ function renderResult(result) {
 
   if (result.hadTranscript === false) {
     nodes.push(el("div", "yhb-note", "No transcript found, so this is based on the title and description only."));
+    if (result.transcriptFailures) nodes.push(el("div", "yhb-note yhb-debug", `Tried ${result.transcriptFailures}`));
   } else if (result.transcriptWords) {
-    nodes.push(el("div", "yhb-note yhb-ok", `✓ Read the transcript (${result.transcriptWords.toLocaleString()} words)`));
+    nodes.push(el("div", "yhb-note yhb-ok", `✓ Read the transcript (${result.transcriptWords.toLocaleString()} words, via ${result.transcriptSource})`));
   }
   ensurePanel().replaceChildren(...nodes);
 }

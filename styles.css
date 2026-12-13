@@ -56,3 +56,4 @@
 #yhb-panel .yhb-error { color: #ff8a8a; }
 
 #yhb-panel .yhb-ok { color: #5bd17a; }
+#yhb-panel .yhb-debug { margin-top: 4px; font-family: monospace; font-size: 10px; color: #777; }

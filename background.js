@@ -3,7 +3,7 @@
 
 importScripts("ai.js");
 
-const CACHE_PREFIX = "skim:v3:";
+const CACHE_PREFIX = "skim:v4:";
 const TRANSCRIPT_BUDGETS = [6000, 3500, 2000]; // characters; shrink and retry if the model's context is full
 const inFlight = new Map(); // avoids duplicate work if you hover the same video twice quickly
 
@@ -116,7 +116,7 @@ async function summarize({ videoId, query = "", data }) {
 
   const job = (async () => {
     const result = await summarizeWithRetries(data, query);
-    const stored = { ...result, hadTranscript: Boolean(data.transcript), transcriptWords: data.transcriptWords || 0, savedAt: Date.now() };
+    const stored = { ...result, hadTranscript: Boolean(data.transcript), transcriptWords: data.transcriptWords || 0, transcriptSource: data.transcriptSource || null, transcriptFailures: data.transcriptFailures || "", savedAt: Date.now() };
     await chrome.storage.local.set({ [key]: stored });
     return stored;
   })();
