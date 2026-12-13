@@ -74,3 +74,6 @@
 .skim-badge::before { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 5px; vertical-align: 0; background: #f2c14e; }
 .skim-badge[data-level="good"]::before { background: #5bd17a; }
 .skim-badge[data-level="bad"]::before { background: #ff6b6b; }
+.skim-badge[data-level="pending"] { color: #bbb; }
+.skim-badge[data-level="pending"]::before { background: #888; animation: skim-pulse 1s ease-in-out infinite; }
+@keyframes skim-pulse { 50% { opacity: 0.3; } }

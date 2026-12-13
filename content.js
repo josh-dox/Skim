@@ -331,37 +331,62 @@ function clearStaleBadges() {
   }
 }
 
-const visibility = new IntersectionObserver(
-  (entries) => {
-    for (const entry of entries) {
-      if (entry.isIntersecting) enqueue(getVideoId(entry.target));
-    }
-  },
-  { rootMargin: "100px" }
-);
+// Every so often, look for videos on (or just below) the screen and queue them, top to bottom.
+// A steady scan works on YouTube, whose page never stops changing, where "wait until quiet" never fires.
+function isNearViewport(card) {
+  const r = card.getBoundingClientRect();
+  return r.height > 0 && r.bottom > -100 && r.top < window.innerHeight + 300;
+}
 
 function observeCards() {
   clearStaleBadges();
-  if (!prefetchEnabled) return;
+  if (!prefetchEnabled || queued.size >= PREFETCH_LIMIT) return;
   for (const card of document.querySelectorAll(CARD_SELECTORS)) {
-    if (!card.dataset.skimObserved) {
-      card.dataset.skimObserved = "1";
-      visibility.observe(card);
+    if (queued.size >= PREFETCH_LIMIT) break;
+    if (!isNearViewport(card)) continue;
+    const videoId = getVideoId(card);
+    if (videoId && !queued.has(videoId)) {
+      markQueued(card, videoId);
+      enqueue(videoId);
     }
   }
 }
 
-let observeTimer = null;
-new MutationObserver(() => {
-  clearTimeout(observeTimer);
-  observeTimer = setTimeout(observeCards, 300);
-}).observe(document.documentElement, { childList: true, subtree: true });
+// A grey "Reading…" chip while a video waits or is being summarized.
+function markQueued(card, videoId) {
+  const host = card.querySelector("ytd-thumbnail, a#thumbnail, yt-thumbnail-view-model, a[href*='/watch']") || card;
+  if (host.querySelector(":scope > .skim-badge")) return;
+  const badge = document.createElement("div");
+  badge.className = "skim-badge";
+  badge.dataset.video = videoId;
+  badge.dataset.level = "pending";
+  badge.textContent = "Reading…";
+  if (getComputedStyle(host).position === "static") host.style.position = "relative";
+  host.appendChild(badge);
+}
+
+let lastScan = 0;
+let scanTimer = null;
+function scheduleScan() {
+  const wait = Math.max(0, 500 - (Date.now() - lastScan)); // at most twice a second
+  if (scanTimer) return;
+  scanTimer = setTimeout(() => {
+    scanTimer = null;
+    lastScan = Date.now();
+    observeCards();
+  }, wait);
+}
+
+new MutationObserver(scheduleScan).observe(document.documentElement, { childList: true, subtree: true });
+window.addEventListener("scroll", scheduleScan, { passive: true });
+setInterval(observeCards, 2000); // safety net
 
 // YouTube is a single-page app: reset the pre-load budget when the page changes.
 document.addEventListener("yt-navigate-finish", () => {
   queue.length = 0;
   queued = new Set();
   hidePanel();
+  setTimeout(observeCards, 500);
 });
 
 // ---------- Panel ----------
