@@ -1,88 +1,126 @@
-<p align="center"><img src="docs/logo.png" alt="Skim logo" width="160"></p>
+<p align="center">
+  <img src="docs/logo.png" alt="Skim" width="180">
+</p>
 
-<h1 align="center">Skim</h1>
+<h3 align="center">See what a YouTube video is really about — before you click.</h3>
 
-A Chrome extension that shows you a quick AI summary of a YouTube video before you even click on it, so you can skip the clickbait and find the videos that actually answer your question.
+<p align="center">
+  <img alt="Version" src="https://img.shields.io/badge/version-0.8.0-e50b0b?style=flat-square">
+  <img alt="Chrome" src="https://img.shields.io/badge/Chrome-138%2B-e50b0b?style=flat-square&logo=googlechrome&logoColor=white">
+  <img alt="Manifest V3" src="https://img.shields.io/badge/Manifest-V3-444?style=flat-square">
+  <img alt="Free" src="https://img.shields.io/badge/cost-free-1f9d55?style=flat-square">
+</p>
 
-**Free and private.** Skim uses the AI model built into Chrome (Gemini Nano). It runs entirely on your computer: no API key, no account, no cost, and nothing you watch is sent anywhere.
+<p align="center">
+  <img src="docs/skim-mockup.png" alt="Skim's panel beside a hovered YouTube video, with score chips on each thumbnail" width="820">
+</p>
 
-![Skim showing a summary panel beside a hovered YouTube video](docs/skim-mockup.png)
+---
 
-*Mock-up of the hover panel.*
+Skim is a Chrome extension that reads a video's transcript and tells you, in a glance, whether it's worth your time. Rest your cursor on any video and Skim shows a verdict, a short summary, and three honest scores. No more clicking a promising title only to sit through four minutes of intro and a sponsor read.
 
-Hover over any video to see:
+## ✨ Features
 
-- **Verdict** – a few words on whether it's worth your time
-- **Summary** – what the video actually covers
-- **Matches your search** – how well it answers what you searched for (0–10)
-- **Clickbait** – how much the title overpromises (0–10, lower is better)
-- **Filler** – how much is intro, sponsor reads and padding (0–10, lower is better)
+| | |
+|---|---|
+| **Hover summaries** | A verdict and two-sentence summary of what the video actually covers. |
+| **Honest scores** | *Matches your search*, *Clickbait* and *Filler*, each out of 10. |
+| **Score chips** | Every video on the page gets a coloured chip on its thumbnail, so you can scan results without hovering. |
+| **Reads the transcript** | Judges what's actually said, not just the title. The panel tells you when it read the transcript. |
+| **Ad-aware** | Skips ads entirely, and tells a sponsor read or a course plug apart from a real sales pitch. |
+| **Pre-loading** | Summarises the top results in the background, so answers are waiting before you hover. |
+| **Your choice of AI** | Private on-device AI, or fast Gemini Flash with a free key. |
+| **Adjustable strictness** | Lenient, Balanced or Strict scoring, switchable at any time. |
+| **Usage dashboard** | See today's requests, set a daily cap, and watch how much memory saves you. |
 
-## Optional: faster results with Gemini Flash
+## ⚙️ Settings
 
-In Skim's settings, choose **Gemini Flash (free key)** and paste a free API key from [Google AI Studio](https://aistudio.google.com/apikey). It's much quicker and judges videos better than the on-device model. Trade-offs: video text is sent to Google, the free tier has daily limits (Skim falls back to on-device when they're hit), and on the free tier Google may use what you send to improve its products.
+<p align="center">
+  <img src="docs/settings.png" alt="Skim's settings page" width="460">
+</p>
 
-## Requirements
+| Setting | What it does | Default |
+|---|---|---|
+| **AI engine** | On-device (Gemini Nano, private, slower) or Gemini Flash (free key, fast) | On-device |
+| **Daily cap** | Max Gemini requests per day, then Skim switches to on-device | 200 |
+| **Strictness** | Lenient, Balanced or Strict scoring | Balanced |
+| **Pre-loading** | On/off, and how many videos per page | On, 5 |
+| **Hover delay** | How long to rest on a video before the panel opens | 350 ms |
+| **Score chips** | Show scores on thumbnails | On |
+| **Memory** | How long to remember summaries (1 day to forever) | 7 days |
 
-Chrome's built-in AI needs:
+## 🚀 Install
 
-- Chrome 138 or later on Windows 10/11, macOS 13+, Linux, or a Chromebook Plus
-- About 22 GB of free disk space (the model itself is a few GB)
-- A GPU with more than 4 GB of video memory, **or** 16 GB of RAM and 4+ CPU cores
-- Wi-Fi or another unmetered connection for the one-time model download
+Skim isn't on the Chrome Web Store yet. To try it now:
 
-## Install (developer mode)
+1. **Get the code:** `git clone https://github.com/josh-dox/Skim.git` (or download the ZIP and unzip it).
+2. Open `chrome://extensions` and switch on **Developer mode** (top right).
+3. Click **Load unpacked** and choose the `Skim` folder.
+4. Click Skim's icon to open settings, then either:
+   - **On-device:** press **Set up on-device AI** and let Chrome download its model once, or
+   - **Gemini Flash:** pick it, and paste a free key from [Google AI Studio](https://aistudio.google.com/apikey).
+5. Search for something on YouTube and watch the chips appear.
 
-1. Open `chrome://extensions` in Chrome.
-2. Turn on **Developer mode** (top right).
-3. Click **Load unpacked** and choose this folder.
-4. Click Skim's toolbar icon to open its settings, then click **Set up on-device AI** and wait for the download to finish.
-5. Go to YouTube, search for something, and rest your cursor on a video for about half a second.
+**Updating:** `git pull`, click the reload ↻ arrow on Skim's card, then refresh YouTube.
 
-After editing code, hit the reload ↻ button on the extension's card in `chrome://extensions`, then refresh YouTube.
+### Requirements
 
-## How it works
+- Chrome 138 or later on Windows, macOS, Linux or a Chromebook Plus.
+- **For on-device AI:** about 22 GB of free disk space, and either a GPU with more than 4 GB of video memory or 16 GB of RAM with 4+ CPU cores.
+- **For Gemini Flash:** just a free API key. Any computer that runs Chrome will do.
 
+## 🧠 How it works
+
+```mermaid
+flowchart LR
+    A[You hover or results load] --> B[Fetch title, description<br/>and transcript]
+    B --> C{Remembered?}
+    C -- yes --> F
+    C -- no --> D[AI answers specific questions<br/>topic match · depth · takeaways<br/>overpromising · filler · promotion]
+    D --> E[Fixed rules turn answers<br/>into 0–10 scores]
+    E --> F[Panel + thumbnail chip]
 ```
-hover (600 ms) → content.js gets the video ID
-              → background.js checks the cache
-              → if not cached: content.js fetches the watch page,
-                pulls title / description / transcript
-              → background.js runs the on-device model (directly, or via
-                offscreen.html if the service worker can't reach it)
-              → content.js shows the panel
-```
+
+Small AI models rate almost everything 8 or 9 when asked for a number, so Skim never asks for one. The AI answers multiple-choice questions instead, and `scoring.js` turns those answers into scores with fixed rules. On top of that come a few checks the AI can't fudge: a keyword check against what you searched, clickbait signals in the title (shouty capitals, "!!", "you won't believe"), and caps for ads and missing transcripts.
 
 | File | Job |
 |---|---|
 | `manifest.json` | Extension config (Manifest V3) |
-| `content.js` | Runs on YouTube: hover detection, transcript fetching, the panel |
-| `background.js` | Service worker: cache, prompt building, retries |
-| `scoring.js` | Turns the AI's answers into strict 0–10 scores (keyword check, clickbait title signals, ad cap) |
-| `ai.js` | Talks to Chrome's Prompt API (`LanguageModel`) with a JSON schema for structured output |
-| `offscreen.html` / `offscreen.js` | Hidden page that runs the model if the service worker can't |
-| `styles.css` | Panel styling |
-| `options.html` / `options.css` / `options.js` | Settings: model status, one-click setup with progress, clear cache |
+| `settings.js` | Every setting and its default |
+| `content.js` | Runs on YouTube: hover detection, transcripts, pre-loading, panel and chips |
+| `background.js` | Service worker: cache, AI queue, engine choice, usage tracking |
+| `ai.js` | Chrome's on-device Prompt API and the Gemini API |
+| `scoring.js` | Turns the AI's answers into strict 0–10 scores |
+| `offscreen.html/js` | Runs the on-device model when the service worker can't |
+| `options.html/css/js` | The settings page |
+| `styles.css` | The hover panel and chips |
 
-## Known limitations
+## 🔒 Privacy
 
-- **The on-device model is small.** Summaries are simpler than a large cloud model's, and long transcripts are trimmed to fit its context window (Skim retries with less text if needed).
-- **Not every computer can run it.** See requirements above; phones aren't supported.
-- **Transcripts aren't always available.** Skim reads them through YouTube's own transcript panel, with the caption file as a backup. Videos with no captions fall back to the title and description, and the panel says which one it used.
-- **YouTube changes its page structure often.** If hovering stops working, check `CARD_SELECTORS` at the top of `content.js`.
-- **Saved summaries never expire yet.** Use *Clear saved summaries* in settings.
+- **On-device mode:** everything stays on your computer. Nothing is sent anywhere.
+- **Gemini Flash mode:** the video's title, description and transcript excerpt (never your identity or browsing history) are sent to Google's Gemini API using *your own* key. On the free tier, Google may use that data to improve its products.
+- Your API key is stored in Chrome's extension storage and is never sent anywhere except Google.
+- Skim has no server, no accounts, no analytics and no tracking.
 
-## Roadmap
+Full details are in [PRIVACY.md](PRIVACY.md).
 
-- [x] v1 – hover summary
-- [x] v2 – search-match, clickbait and filler scores
-- [x] v2.1 – free, on-device AI (no API key)
-- [x] v2.2 – redesigned settings page with logo, live download progress, light and dark mode
-- [x] v2.3 – faster: pre-loads summaries for videos on screen, shorter prompts, warm AI session; reads transcripts through YouTube's transcript panel and shows a ✓ when it did
-- [x] v0.4 – thumbnail badges when a summary is ready, 3 videos pre-loaded in parallel, hovered video jumps the queue
-- [x] v0.5 – strict scoring: the AI answers specific questions and fixed rules turn them into scores; ads and sponsored videos are skipped
-- [x] v0.6 – optional Gemini Flash engine (free API key) for much faster, sharper results, with automatic fallback to on-device; handles stale tabs after updates
-- [x] v0.7 – smarter ad detection (sponsor read vs. self-promo vs. real ad, with the reason shown) and a Lenient / Balanced / Strict setting that re-scores instantly
-- [ ] Design polish across the whole extension: hover panel styling, icons, loading animation, consistent branding
-- [ ] v3 – cache expiry, adjustable hover delay, keyboard toggle
-- [ ] v4 – optional cloud model for computers that can't run on-device AI
+## 🗺️ Roadmap
+
+- [x] Hover summaries with match, clickbait and filler scores
+- [x] Free on-device AI, plus optional Gemini Flash
+- [x] Reliable transcript reading
+- [x] Pre-loading with score chips on thumbnails
+- [x] Strict, rule-based scoring with ad detection and adjustable strictness
+- [x] Usage dashboard, daily cap and full settings page
+- [ ] Publish to the Chrome Web Store
+- [ ] Keyboard shortcut to toggle Skim
+- [ ] Summaries on the watch page's sidebar recommendations
+- [ ] Support for more languages
+
+## 🤝 Contributing
+
+Ideas and bug reports are welcome. Open an issue describing what you saw (a screenshot of the panel's grey "Tried…" line helps a lot with transcript problems).
+
+---
+
+<p align="center"><sub>Skim is an independent project and is not affiliated with or endorsed by YouTube or Google.</sub></p>
