@@ -27,8 +27,9 @@ function paintRange() {
 }
 
 function updateDerived() {
-  $("body").classList.toggle("off", !settings.enabled);
-  $("stateText").textContent = settings.enabled ? "On for YouTube" : "Paused";
+  $("consentBanner").hidden = settings.consented;
+  $("body").classList.toggle("off", !settings.enabled || !settings.consented);
+  $("stateText").textContent = !settings.consented ? "Waiting for your OK" : settings.enabled ? "On for YouTube" : "Paused";
   $("prefetchControls").classList.toggle("disabled", !settings.prefetch);
   $("keyWarning").hidden = !(settings.engine === "gemini" && !settings.geminiKey);
   paintRange();
@@ -68,6 +69,11 @@ async function renderUsage() {
   $("capText").hidden = !showCap;
   if (showCap) $("capText").textContent = `${today.gemini || 0} of ${settings.geminiDailyCap} Gemini requests used today`;
 }
+
+$("openWelcome").addEventListener("click", () => {
+  chrome.tabs.create({ url: "welcome.html" });
+  window.close();
+});
 
 $("openSettings").addEventListener("click", (event) => {
   event.preventDefault();

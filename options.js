@@ -66,6 +66,7 @@ function paintRange(input) {
 }
 
 function updateDerived() {
+  $("consentCard").hidden = settings.consented;
   const gemini = settings.engine === "gemini";
   $("geminiFields").hidden = !gemini;
   $("strictnessHint").textContent = STRICTNESS_HINTS[settings.strictness] || "";

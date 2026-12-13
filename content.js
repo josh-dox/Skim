@@ -31,15 +31,15 @@ let skimEnabled = true;
 let appliedSettings = null;
 
 function applySettings(settings) {
-  skimEnabled = settings.enabled;
-  prefetchEnabled = settings.enabled && settings.prefetch && settings.prefetchCount > 0;
+  skimEnabled = settings.enabled && settings.consented; // nothing is read until the user has agreed
+  prefetchEnabled = skimEnabled && settings.prefetch && settings.prefetchCount > 0;
   PREFETCH_LIMIT = settings.prefetchCount;
   HOVER_DELAY_MS = settings.hoverDelay;
   panelSide = settings.panelSide;
   showDiagnostics = settings.showDiagnostics;
   prefetchOnScroll = settings.prefetchOnScroll;
   showBadges = settings.showBadges;
-  dimPoor = settings.enabled && settings.dimPoor;
+  dimPoor = skimEnabled && settings.dimPoor;
   MAX_TRANSCRIPT_CHARS = settings.engine === "gemini" ? 20000 : 6000; // cloud model reads more, still fast
   appliedSettings = settings;
 }
@@ -52,10 +52,10 @@ getSettings().then((settings) => {
 // Changes from the toolbar pop-up or settings page apply to this page straight away.
 // Settings that change what a chip says (strictness, engine, on/off, chips) redraw the page's chips;
 // remembered summaries are simply re-scored, so this doesn't cost extra AI requests.
-const REDRAW_ON = ["enabled", "strictness", "engine", "showBadges", "dimPoor"];
+const REDRAW_ON = ["enabled", "consented", "strictness", "engine", "showBadges", "dimPoor"];
 chrome.storage.onChanged.addListener(async (changes, area) => {
   if (!extensionAlive()) return;
-  if (area !== "sync" && !(area === "local" && changes.geminiKey)) return;
+  if (area !== "sync" && !(area === "local" && (changes.geminiKey || changes.consented))) return;
   const before = appliedSettings;
   applySettings(await getSettings());
   if (!before || REDRAW_ON.some((key) => before[key] !== appliedSettings[key])) {

@@ -89,6 +89,21 @@ $("testGemini").addEventListener("click", async () => {
   }
 });
 
+// ---------- Consent (required before Skim reads anything) ----------
+function showConsent() {
+  $("steps").classList.toggle("locked", !settings.consented);
+  $("agree").textContent = settings.consented ? "✓ Agreed, Skim is on" : "I agree, turn Skim on";
+  $("agree").disabled = settings.consented;
+}
+
+$("agree").addEventListener("click", async () => {
+  settings.consented = true;
+  await saveSetting("consented", true);
+  showConsent();
+  toast("Skim is on");
+  $("steps").scrollIntoView({ behavior: "smooth", block: "start" });
+});
+
 // ---------- Start ----------
 getSettings().then(async (loaded) => {
   settings = loaded;
@@ -101,4 +116,5 @@ getSettings().then(async (loaded) => {
   }
   document.querySelector(`input[name="engine"][value="${settings.engine}"]`).checked = true;
   showStep2();
+  showConsent();
 });

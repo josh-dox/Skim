@@ -45,7 +45,7 @@ def browser():
         )
         worker = ctx.service_workers[0] if ctx.service_workers else ctx.wait_for_event("serviceworker", timeout=15000)
         worker.evaluate(
-            "chrome.storage.sync.set({engine: 'gemini'}).then(() => chrome.storage.local.set({geminiKey: 'test-key'}))"
+            "chrome.storage.sync.set({engine: 'gemini'}).then(() => chrome.storage.local.set({geminiKey: 'test-key', consented: true}))"
         )
         ctx.extension_id = worker.url.split("/")[2]
         ctx.worker = worker
@@ -157,3 +157,21 @@ def test_preloading_follows_the_screen_and_jump_links_work(browser):
     links = page.eval_on_selector_all("#yhb-panel a.yhb-moment", "els => els.map(a => a.getAttribute('href'))")
     assert any("&t=222s" in l for l in links), links  # "Answer at 3:42"
     assert browser.errors == []
+
+
+def test_nothing_is_read_before_consent(browser):
+    browser.worker.evaluate("chrome.storage.local.set({consented: false})")
+    page = open_youtube(browser)
+    page.locator("ytd-video-renderer:has(a[href*=GOOD123])").hover()
+    page.wait_for_timeout(1200)
+    assert chips(page) == [] and fake_search.gem == [] and fake_search.PROMPTS == [], "no reading or AI requests before consent"
+    popup = browser.new_page()
+    popup.goto(f"chrome-extension://{browser.extension_id}/popup.html")
+    popup.wait_for_timeout(400)
+    assert popup.is_visible("#consentBanner")
+    welcome = browser.new_page()
+    welcome.goto(f"chrome-extension://{browser.extension_id}/welcome.html")
+    welcome.wait_for_timeout(600)
+    welcome.click("#agree")
+    page.wait_for_timeout(2500)
+    assert any(c.startswith("GOOD123:") for c in chips(page)), "agreeing turns Skim on straight away"

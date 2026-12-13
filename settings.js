@@ -2,6 +2,7 @@
 
 const SKIM_DEFAULTS = {
   enabled: true,             // master switch, in the toolbar pop-up
+  consented: false,          // the user has read what Skim reads and sends, and agreed (required by store policy)
   engine: "nano",            // "nano" (on-device) or "gemini"
   geminiKey: "",
   geminiModel: "",           // blank = default model
@@ -20,14 +21,14 @@ const SKIM_DEFAULTS = {
 };
 
 // Settings that must stay on this computer and never sync to the user's Google account.
-const LOCAL_ONLY = ["geminiKey"];
+const LOCAL_ONLY = ["geminiKey", "consented"]; // consent is given per computer
 
 async function getSettings() {
   const syncDefaults = { ...SKIM_DEFAULTS };
   for (const key of LOCAL_ONLY) delete syncDefaults[key];
   const [synced, local] = await Promise.all([
     chrome.storage.sync.get({ ...syncDefaults, geminiKey: "" }), // geminiKey here only to migrate old installs
-    chrome.storage.local.get({ geminiKey: "" })
+    chrome.storage.local.get(Object.fromEntries(LOCAL_ONLY.map((key) => [key, SKIM_DEFAULTS[key]])))
   ]);
   // One-time move: versions before 0.9 kept the API key in synced storage.
   if (synced.geminiKey) {
