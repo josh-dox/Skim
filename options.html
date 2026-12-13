@@ -23,6 +23,8 @@
       <div class="hero-engine" id="heroEngine"><span class="pulse"></span><span id="heroEngineText">On-device AI</span></div>
     </header>
 
+    <div class="layout">
+    <div class="col col-main">
     <!-- Usage -->
     <section class="card">
       <div class="card-head">
@@ -104,6 +106,9 @@
       </div>
     </section>
 
+    </div>
+
+    <div class="col col-side">
     <!-- Scoring -->
     <section class="card">
       <div class="card-head">
@@ -144,7 +149,7 @@
         <p class="hint">How long to rest on a video before its panel opens.</p>
       </div>
       <div class="toggle-row">
-        <div><strong>Panel position</strong><span>Which side of the thumbnail the summary appears on. It moves to the other side if there's no room.</span></div>
+        <div><strong>Panel position</strong><span>Where the summary opens.</span></div>
         <div class="segmented segmented-sm" role="radiogroup" aria-label="Panel position">
           <label><input type="radio" name="panelSide" value="left" data-setting="panelSide"><span>Left</span></label>
           <label><input type="radio" name="panelSide" value="right" data-setting="panelSide"><span>Right</span></label>
@@ -176,6 +181,9 @@
         <button id="clear" class="btn">Clear</button>
       </div>
     </section>
+
+    </div>
+    </div>
 
     <footer class="footer">
       Skim v<span id="version"></span> · <a href="https://github.com/josh-dox/Skim" target="_blank" rel="noopener">GitHub</a> · Changes apply after refreshing YouTube

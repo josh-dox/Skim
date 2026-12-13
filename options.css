@@ -293,3 +293,20 @@ input[type="range"]::-webkit-slider-thumb { appearance: none; width: 20px; heigh
 }
 .segmented-sm { flex-shrink: 0; }
 .segmented-sm span { padding: 6px 14px; font-size: 13px; }
+
+/* ---------- Wide layout: two columns ---------- */
+.page { max-width: 1180px; padding: 36px 32px 32px; }
+.layout { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: 16px; align-items: start; }
+.col > .card:last-child { margin-bottom: 0; }
+.col .card { margin-bottom: 16px; }
+.hero { margin-bottom: 16px; }
+.hero h1 { font-size: 32px; }
+
+/* In the wide view, give the usage chart a little more room */
+.col-main .chart { height: 110px; }
+
+@media (max-width: 980px) {
+  .page { max-width: 680px; padding: 28px 18px; }
+  .layout { grid-template-columns: 1fr; }
+  .col > .card:last-child { margin-bottom: 16px; }
+}
