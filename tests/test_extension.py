@@ -3,8 +3,9 @@
 YouTube and Gemini are replaced by local stand-ins (fake_search.py, fake_long_page.py), so the tests
 need no network, no API key and no on-device model.
 
-Run:  pip install pytest playwright  &&  pytest tests
-Chrome: set CHROME_PATH if Google Chrome isn't at /usr/bin/google-chrome.
+Run:  pip install pytest playwright  &&  python -m playwright install chromium  &&  pytest tests
+By default this uses Playwright's Chromium (recent Google Chrome builds block loading unpacked
+extensions from the command line). Set CHROME_PATH to use a specific Chrome instead.
 """
 import os
 import pathlib
@@ -19,7 +20,7 @@ import fake_long_page
 import fake_search
 
 EXTENSION = str(pathlib.Path(__file__).resolve().parent.parent)
-CHROME = os.environ.get("CHROME_PATH", "/usr/bin/google-chrome")
+CHROME = os.environ.get("CHROME_PATH")  # None = Playwright's own Chromium
 SEARCH_URL = "https://www.youtube.com/results?search_query=time+management"
 
 
@@ -29,9 +30,10 @@ def browser():
     profile = tempfile.mkdtemp(prefix="skim-test-")
     fake_search.reset()
     with sync_playwright() as p:
+        browser_choice = {"executable_path": CHROME} if CHROME else {"channel": "chromium"}
         ctx = p.chromium.launch_persistent_context(
             profile,
-            executable_path=CHROME,
+            **browser_choice,
             headless=True,
             viewport={"width": 1366, "height": 768},
             args=[

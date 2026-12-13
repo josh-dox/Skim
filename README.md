@@ -115,7 +115,7 @@ Run them locally:
 
 ```
 node --test tests/*.test.mjs
-pip install pytest playwright && pytest tests
+pip install pytest playwright && python -m playwright install chromium && pytest tests
 ```
 
 ## 🔒 Privacy

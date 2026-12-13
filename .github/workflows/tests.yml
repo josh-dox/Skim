@@ -18,9 +18,9 @@ jobs:
           python-version: "3.12"
 
       - name: Install test tools
-        run: pip install pytest playwright
+        run: |
+          pip install pytest playwright
+          python -m playwright install --with-deps chromium
 
-      - name: Extension tests (real Chrome, stand-in YouTube and Gemini)
-        env:
-          CHROME_PATH: /usr/bin/google-chrome
+      - name: Extension tests (real Chromium, stand-in YouTube and Gemini)
         run: pytest tests -v
