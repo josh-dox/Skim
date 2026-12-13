@@ -1,4 +1,6 @@
-# Skim
+<p align="center"><img src="docs/logo.png" alt="Skim logo" width="160"></p>
+
+<h1 align="center">Skim</h1>
 
 A Chrome extension that shows you a quick AI summary of a YouTube video before you even click on it, so you can skip the clickbait and find the videos that actually answer your question.
 
