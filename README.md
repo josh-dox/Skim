@@ -4,6 +4,10 @@ A Chrome extension that shows you a quick AI summary of a YouTube video before y
 
 **Free and private.** Skim uses the AI model built into Chrome (Gemini Nano). It runs entirely on your computer: no API key, no account, no cost, and nothing you watch is sent anywhere.
 
+![Skim showing a summary panel beside a hovered YouTube video](docs/skim-mockup.png)
+
+*Mock-up of the hover panel.*
+
 Hover over any video to see:
 
 - **Verdict** – a few words on whether it's worth your time
