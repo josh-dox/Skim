@@ -4,7 +4,8 @@
 importScripts("ai.js", "scoring.js");
 
 const CACHE_PREFIX = "skim:v5:";
-const TRANSCRIPT_BUDGETS = [6000, 3500, 2000]; // characters; shrink and retry if the model's context is full
+const TRANSCRIPT_BUDGETS = [6000, 3500, 2000]; // on-device model
+const GEMINI_BUDGET = 20000; // cloud model has room for much more // characters; shrink and retry if the model's context is full
 const inFlight = new Map(); // avoids duplicate work if you hover the same video twice quickly
 
 function cacheKey(videoId, query) {
@@ -112,6 +113,17 @@ async function drainModelQueue() {
   modelBusy = false;
 }
 
+async function getEngine() {
+  const { engine, geminiKey, geminiModel } = await chrome.storage.sync.get(["engine", "geminiKey", "geminiModel"]);
+  return engine === "gemini" && geminiKey ? { name: "gemini", key: geminiKey, model: geminiModel } : { name: "nano" };
+}
+
+// Gemini Flash: fast, runs in parallel, no queue. Falls back to the on-device model if it fails.
+async function summarizeWithGemini(engine, data, query) {
+  const text = await promptGemini(buildPrompt(data, query, GEMINI_BUDGET), Boolean(query), engine.key, engine.model);
+  return { ...scoreAnswers(parseAnswers(text), data, query), engine: "Gemini Flash" };
+}
+
 async function summarizeWithRetries(data, query) {
   let lastError;
   for (const budget of TRANSCRIPT_BUDGETS) {
@@ -142,7 +154,18 @@ async function summarize({ videoId, query = "", data, priority = false }) {
   if (inFlight.has(key)) return inFlight.get(key);
 
   const job = (async () => {
-    const result = await enqueueModel(videoId, priority, () => summarizeWithRetries(data, query));
+    const engine = await getEngine();
+    let result;
+    if (engine.name === "gemini") {
+      try {
+        result = await summarizeWithGemini(engine, data, query);
+      } catch (err) {
+        console.warn("[Skim] Gemini failed, using on-device AI:", err.message);
+        result = { ...(await enqueueModel(videoId, priority, () => summarizeWithRetries(data, query))), engine: "on-device (Gemini unavailable)" };
+      }
+    } else {
+      result = await enqueueModel(videoId, priority, () => summarizeWithRetries(data, query));
+    }
     const stored = { ...result, hadTranscript: Boolean(data.transcript), transcriptWords: data.transcriptWords || 0, transcriptSource: data.transcriptSource || null, transcriptFailures: data.transcriptFailures || "", savedAt: Date.now() };
     await chrome.storage.local.set({ [key]: stored });
     return stored;

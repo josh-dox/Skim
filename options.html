@@ -39,6 +39,33 @@
     </section>
 
     <section class="card">
+      <h2>AI engine</h2>
+      <p class="detail">Choose what reads the videos. You can switch at any time.</p>
+      <div class="engines">
+        <label class="engine">
+          <input type="radio" name="engine" value="nano">
+          <div><strong>On-device (Gemini Nano)</strong><span>Private and offline. Slower, simpler judgements.</span></div>
+        </label>
+        <label class="engine">
+          <input type="radio" name="engine" value="gemini">
+          <div><strong>Gemini Flash (free key)</strong><span>Much faster and sharper. Video text is sent to Google.</span></div>
+        </label>
+      </div>
+      <div id="geminiFields" class="gemini-fields" hidden>
+        <label class="field-label" for="geminiKey">Gemini API key</label>
+        <input id="geminiKey" class="field" type="password" placeholder="Paste your key from Google AI Studio" autocomplete="off">
+        <p class="hint">Get a free key at <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a>. On the free tier Google may use what you send to improve its products, and there are daily limits. If the limit is hit, Skim falls back to the on-device model.</p>
+        <label class="field-label" for="geminiModel">Model</label>
+        <input id="geminiModel" class="field" type="text" placeholder="gemini-3.5-flash-lite">
+        <div class="row-actions">
+          <button id="saveEngine" class="btn btn-primary">Save</button>
+          <button id="testGemini" class="btn">Test key</button>
+          <span id="engineStatus" class="cache-status"></span>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
       <h2>How to use it</h2>
       <ol class="steps">
         <li>Search for something on YouTube.</li>

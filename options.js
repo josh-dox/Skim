@@ -79,3 +79,60 @@ refresh().then((status) => {
     }, 5000);
   }
 });
+
+// ---------- AI engine ----------
+const geminiFields = document.getElementById("geminiFields");
+const keyInput = document.getElementById("geminiKey");
+const modelInput = document.getElementById("geminiModel");
+const engineStatus = document.getElementById("engineStatus");
+
+function showEngineStatus(text, isError = false) {
+  engineStatus.textContent = text;
+  engineStatus.classList.toggle("error", isError);
+}
+
+function selectedEngine() {
+  return document.querySelector('input[name="engine"]:checked')?.value || "nano";
+}
+
+chrome.storage.sync.get({ engine: "nano", geminiKey: "", geminiModel: "" }).then(({ engine, geminiKey, geminiModel }) => {
+  document.querySelector(`input[name="engine"][value="${engine}"]`).checked = true;
+  keyInput.value = geminiKey;
+  modelInput.value = geminiModel;
+  geminiFields.hidden = engine !== "gemini";
+});
+
+document.querySelectorAll('input[name="engine"]').forEach((radio) =>
+  radio.addEventListener("change", async () => {
+    geminiFields.hidden = selectedEngine() !== "gemini";
+    if (selectedEngine() === "nano") {
+      await chrome.storage.sync.set({ engine: "nano" });
+      showEngineStatus("");
+    }
+  })
+);
+
+document.getElementById("saveEngine").addEventListener("click", async () => {
+  const key = keyInput.value.trim();
+  if (!key) return showEngineStatus("Paste your API key first", true);
+  await chrome.storage.sync.set({ engine: "gemini", geminiKey: key, geminiModel: modelInput.value.trim() });
+  showEngineStatus("Saved. Refresh YouTube to use it.");
+});
+
+document.getElementById("testGemini").addEventListener("click", async () => {
+  const key = keyInput.value.trim();
+  if (!key) return showEngineStatus("Paste your API key first", true);
+  showEngineStatus("Testing…");
+  try {
+    const started = performance.now();
+    await promptGemini(
+      'TITLE: How to study for exams\nTRANSCRIPT: Use active recall and spaced repetition.\n\nGive the verdict, summary and the other fields.',
+      false,
+      key,
+      modelInput.value.trim()
+    );
+    showEngineStatus(`Works (${((performance.now() - started) / 1000).toFixed(1)}s)`);
+  } catch (err) {
+    showEngineStatus(err.message, true);
+  }
+});

@@ -4,7 +4,7 @@
 // To feel instant, it also pre-loads summaries for the first few videos on screen.
 
 const HOVER_DELAY_MS = 350; // short pause so quick mouse passes don't trigger anything
-const MAX_TRANSCRIPT_CHARS = 6000; // smaller input = much faster on-device model
+let MAX_TRANSCRIPT_CHARS = 6000; // on-device model: smaller input = much faster (Gemini Flash gets more, see below)
 const PREFETCH_LIMIT = 10; // how many on-screen videos to pre-load per page
 const PREFETCH_CONCURRENCY = 3; // page/transcript downloads in parallel (the AI itself runs one at a time)
 
@@ -23,8 +23,9 @@ let panel = null;
 let activeVideoId = null;
 let prefetchEnabled = true;
 
-chrome.storage.sync.get({ prefetch: true }).then(({ prefetch }) => {
+chrome.storage.sync.get({ prefetch: true, engine: "nano" }).then(({ prefetch, engine }) => {
   prefetchEnabled = prefetch;
+  if (engine === "gemini") MAX_TRANSCRIPT_CHARS = 20000; // cloud model reads more, still fast
   if (prefetchEnabled) observeCards();
 });
 
@@ -274,10 +275,18 @@ async function fetchVideoData(videoId) {
 
 const pending = new Map(); // videoId+query -> promise, so hover can join a pre-load already running
 
-function getSummary(videoId, query, priority = false) {
-  if (!chrome.runtime?.id) {
-    return Promise.resolve({ error: "Skim was updated. Refresh this page to use the new version." });
+// After Skim is reloaded or updated, this old copy on an open tab loses its connection.
+const STALE_MESSAGE = "Skim was updated. Refresh this page to use the new version.";
+function extensionAlive() {
+  try {
+    return Boolean(chrome.runtime?.id);
+  } catch {
+    return false;
   }
+}
+
+function getSummary(videoId, query, priority = false) {
+  if (!extensionAlive()) return Promise.resolve({ error: STALE_MESSAGE });
   const key = `${videoId}|${query}`;
   if (pending.has(key)) return pending.get(key);
 
@@ -288,7 +297,10 @@ function getSummary(videoId, query, priority = false) {
       result = await chrome.runtime.sendMessage({ type: "summarize", videoId, query, data, priority });
     }
     return result;
-  })();
+  })().catch((err) => {
+    if (/context invalidated|Receiving end does not exist/i.test(err.message)) return { error: STALE_MESSAGE };
+    throw err;
+  });
 
   pending.set(key, job);
   job.then((result) => {
@@ -370,6 +382,7 @@ function isNearViewport(card) {
 }
 
 function observeCards() {
+  if (!extensionAlive()) return; // stop quietly on a stale tab
   clearStaleBadges();
   if (!prefetchEnabled || queued.size >= PREFETCH_LIMIT) return;
   for (const card of document.querySelectorAll(CARD_SELECTORS)) {
@@ -519,7 +532,11 @@ async function handleHover(card) {
 
   renderLoading(card);
   try {
-    chrome.runtime.sendMessage({ type: "prioritize", videoId }).catch(() => {});
+    try {
+      chrome.runtime.sendMessage({ type: "prioritize", videoId }).catch(() => {});
+    } catch {
+      // stale tab; getSummary below shows the refresh message
+    }
     const result = await getSummary(videoId, getSearchQuery(), true);
     if (activeVideoId !== videoId) return; // user moved on while we waited
     if (result?.error) return renderError(result.error);

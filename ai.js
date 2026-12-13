@@ -87,3 +87,48 @@ async function promptOnDevice(prompt, hasQuery) {
     session.destroy();
   }
 }
+
+// ---------- Optional: Google Gemini API (free tier with your own key) ----------
+// Much faster and sharper than the on-device model, but the video's text is sent to Google.
+
+const DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite";
+
+async function promptGemini(prompt, hasQuery, apiKey, model) {
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model || DEFAULT_GEMINI_MODEL)}:generateContent`;
+  const body = {
+    systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
+    contents: [{ role: "user", parts: [{ text: prompt }] }],
+    generationConfig: {
+      temperature: 0.2,
+      responseMimeType: "application/json",
+      responseJsonSchema: buildSchema(hasQuery)
+    }
+  };
+  let res = await fetch(url, {
+    method: "POST",
+    headers: { "content-type": "application/json", "x-goog-api-key": apiKey },
+    body: JSON.stringify(body)
+  });
+  if (res.status === 400) {
+    // Older API versions don't know responseJsonSchema; JSON mode plus the prompt's instructions still works.
+    delete body.generationConfig.responseJsonSchema;
+    res = await fetch(url, {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-goog-api-key": apiKey },
+      body: JSON.stringify(body)
+    });
+  }
+  if (!res.ok) {
+    const err = new Error(
+      res.status === 429 ? "Gemini free-tier limit reached for now."
+      : res.status === 403 || res.status === 401 ? "Gemini rejected the API key."
+      : `Gemini error ${res.status}`
+    );
+    err.status = res.status;
+    throw err;
+  }
+  const data = await res.json();
+  const text = (data.candidates?.[0]?.content?.parts || []).map((p) => p.text || "").join("");
+  if (!text) throw new Error("Gemini returned an empty answer.");
+  return text;
+}

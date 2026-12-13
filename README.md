@@ -18,6 +18,10 @@ Hover over any video to see:
 - **Clickbait** – how much the title overpromises (0–10, lower is better)
 - **Filler** – how much is intro, sponsor reads and padding (0–10, lower is better)
 
+## Optional: faster results with Gemini Flash
+
+In Skim's settings, choose **Gemini Flash (free key)** and paste a free API key from [Google AI Studio](https://aistudio.google.com/apikey). It's much quicker and judges videos better than the on-device model. Trade-offs: video text is sent to Google, the free tier has daily limits (Skim falls back to on-device when they're hit), and on the free tier Google may use what you send to improve its products.
+
 ## Requirements
 
 Chrome's built-in AI needs:
@@ -77,6 +81,7 @@ hover (600 ms) → content.js gets the video ID
 - [x] v2.3 – faster: pre-loads summaries for videos on screen, shorter prompts, warm AI session; reads transcripts through YouTube's transcript panel and shows a ✓ when it did
 - [x] v0.4 – thumbnail badges when a summary is ready, 3 videos pre-loaded in parallel, hovered video jumps the queue
 - [x] v0.5 – strict scoring: the AI answers specific questions and fixed rules turn them into scores; ads and sponsored videos are skipped
+- [x] v0.6 – optional Gemini Flash engine (free API key) for much faster, sharper results, with automatic fallback to on-device; handles stale tabs after updates
 - [ ] Design polish across the whole extension: hover panel styling, icons, loading animation, consistent branding
 - [ ] v3 – cache expiry, adjustable hover delay, keyboard toggle
 - [ ] v4 – optional cloud model for computers that can't run on-device AI

@@ -123,3 +123,20 @@ h2 { margin: 0; font-size: 17px; font-weight: 700; }
 
 .footer { text-align: center; font-size: 13px; color: var(--muted); margin-top: 24px; }
 .footer a { color: inherit; }
+
+.engines { display: grid; gap: 10px; margin-top: 14px; }
+.engine { display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px; border: 1px solid var(--border); border-radius: 10px; cursor: pointer; }
+.engine:has(input:checked) { border-color: var(--blue); background: color-mix(in srgb, var(--blue) 7%, transparent); }
+.engine input { margin-top: 4px; accent-color: var(--blue); }
+.engine strong { display: block; font-size: 14px; }
+.engine span { color: var(--muted); font-size: 14px; }
+.gemini-fields { margin-top: 16px; }
+.gemini-fields[hidden] { display: none; }
+.field-label { display: block; font-size: 13px; font-weight: 600; margin: 12px 0 6px; }
+.field { width: 100%; font: inherit; font-size: 14px; padding: 9px 12px; border-radius: 10px; border: 1px solid var(--border); background: var(--bg); color: var(--text); }
+.field:focus { outline: 2px solid color-mix(in srgb, var(--blue) 40%, transparent); border-color: var(--blue); }
+.hint { margin: 8px 0 0; font-size: 13px; color: var(--muted); }
+.hint a { color: var(--blue); }
+.gemini-fields .row-actions { margin-top: 14px; }
+.gemini-fields .btn-primary { margin-top: 0; }
+.cache-status.error { color: var(--bad); }
