@@ -1,7 +1,7 @@
 // background.js — the extension's service worker.
 // Holds the cache and runs the on-device AI, either directly or through an offscreen document.
 
-importScripts("ai.js", "scoring.js");
+importScripts("settings.js", "ai.js", "scoring.js");
 
 const CACHE_PREFIX = "skim:v6:";
 const TRANSCRIPT_BUDGETS = [6000, 3500, 2000]; // on-device model
@@ -114,9 +114,35 @@ async function drainModelQueue() {
   modelBusy = false;
 }
 
+// ---------- Usage tracking (shown on the settings page) ----------
+
+function todayKey() {
+  return new Date().toLocaleDateString("en-CA"); // YYYY-MM-DD in local time
+}
+
+let usageChain = Promise.resolve(); // one update at a time, so counts never get lost
+function bumpUsage(kind) {
+  usageChain = usageChain.then(async () => {
+    const { usage = {} } = await chrome.storage.local.get("usage");
+    const day = todayKey();
+    usage[day] ??= { gemini: 0, nano: 0, cached: 0 };
+    usage[day][kind] = (usage[day][kind] || 0) + 1;
+    for (const old of Object.keys(usage).sort().slice(0, -14)) delete usage[old]; // keep two weeks
+    await chrome.storage.local.set({ usage });
+  }).catch(() => {});
+  return usageChain;
+}
+
+async function geminiUsedToday() {
+  const { usage = {} } = await chrome.storage.local.get("usage");
+  return usage[todayKey()]?.gemini || 0;
+}
+
 async function getEngine() {
-  const { engine, geminiKey, geminiModel } = await chrome.storage.sync.get(["engine", "geminiKey", "geminiModel"]);
-  return engine === "gemini" && geminiKey ? { name: "gemini", key: geminiKey, model: geminiModel } : { name: "nano" };
+  const { engine, geminiKey, geminiModel, geminiDailyCap } = await getSettings();
+  if (engine !== "gemini" || !geminiKey) return { name: "nano" };
+  if (geminiDailyCap > 0 && (await geminiUsedToday()) >= geminiDailyCap) return { name: "nano", capped: true };
+  return { name: "gemini", key: geminiKey, model: geminiModel };
 }
 
 // Gemini Flash: fast, runs in parallel, no queue. Falls back to the on-device model if it fails.
@@ -146,11 +172,15 @@ async function summarizeWithRetries(data, query) {
 async function summarize({ videoId, query = "", data, priority = false }) {
   const key = cacheKey(videoId, query);
 
-  const { strictness = "balanced" } = await chrome.storage.sync.get("strictness");
+  const { strictness, cacheDays } = await getSettings();
   const forDisplay = (stored) => ({ ...stored, ...scoreAnswers(stored.answers, stored.meta, query, strictness) });
 
   const cached = (await chrome.storage.local.get(key))[key];
-  if (cached?.answers) return { ...forDisplay(cached), cached: true };
+  const fresh = cached?.answers && (cacheDays === 0 || Date.now() - cached.savedAt < cacheDays * 86400000);
+  if (fresh) {
+    bumpUsage("cached"); // a request saved
+    return { ...forDisplay(cached), cached: true };
+  }
 
   // First pass from the content script: no data yet, so ask it to fetch some.
   if (!data) return { needsData: true };
@@ -163,12 +193,16 @@ async function summarize({ videoId, query = "", data, priority = false }) {
     if (engine.name === "gemini") {
       try {
         result = await summarizeWithGemini(engine, data, query);
+        bumpUsage("gemini");
       } catch (err) {
+        bumpUsage("nano");
         console.warn("[Skim] Gemini failed, using on-device AI:", err.message);
         result = { ...(await enqueueModel(videoId, priority, () => summarizeWithRetries(data, query))), engine: "on-device (Gemini unavailable)" };
       }
     } else {
       result = await enqueueModel(videoId, priority, () => summarizeWithRetries(data, query));
+      if (engine.capped) result.engine = "On-device (daily Gemini cap reached)";
+      bumpUsage("nano");
     }
     const stored = { ...result, meta: buildMeta(data, query), hadTranscript: Boolean(data.transcript), transcriptWords: data.transcriptWords || 0, transcriptSource: data.transcriptSource || null, transcriptFailures: data.transcriptFailures || "", savedAt: Date.now() };
     await chrome.storage.local.set({ [key]: stored });

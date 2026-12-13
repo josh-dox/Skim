@@ -1,0 +1,37 @@
+# Skim Privacy Policy
+
+_Last updated: December 12, 2026_
+
+Skim is a Chrome extension that summarises and scores YouTube videos. This policy explains what data Skim handles and where it goes.
+
+## What Skim does not do
+
+- Skim has no server of its own. It runs entirely inside your browser.
+- Skim does not collect, sell or share your personal information.
+- Skim does not track your browsing, use analytics, or show ads.
+- Skim does not require an account.
+
+## Data Skim handles
+
+**On YouTube pages**, Skim reads the title, description and transcript of videos you hover over or that appear in your results, plus your current search terms. It uses these only to produce the summary and scores.
+
+**Stored on your computer** (in Chrome's extension storage):
+- Your settings, including your Gemini API key if you add one.
+- Saved summaries, so repeat views don't need the AI again. You choose how long they're kept, and you can clear them at any time in Skim's settings.
+- Daily usage counts (numbers only) for the usage dashboard, kept for two weeks.
+
+## Where data goes
+
+**On-device mode (default):** nothing leaves your computer. Videos are analysed by Gemini Nano, the AI model built into Chrome.
+
+**Gemini Flash mode (optional, off by default):** when you choose it and add your own API key, Skim sends the video's title, description, an excerpt of its transcript, and your search terms to Google's Gemini API to be analysed. This is governed by Google's terms for the Gemini API. On Google's free tier, Google may use this data to improve its products. Skim sends nothing else, and nothing to anyone other than Google.
+
+## Your control
+
+- Switch back to on-device mode at any time in settings.
+- Clear saved summaries at any time in settings.
+- Removing Skim from Chrome deletes all of its stored data.
+
+## Contact
+
+Questions? Open an issue at [github.com/josh-dox/Skim](https://github.com/josh-dox/Skim/issues).

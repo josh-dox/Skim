@@ -8,102 +8,176 @@
   <link rel="stylesheet" href="options.css">
 </head>
 <body>
+  <div class="backdrop" aria-hidden="true"></div>
+
   <main class="page">
+    <!-- Header -->
     <header class="hero">
-      <img class="hero-logo" src="icons/icon128.png" alt="" width="64" height="64">
-      <div>
-        <h1>Skim</h1>
-        <p class="tagline">See what a video's really about before you click.</p>
-      </div>
-    </header>
-
-    <section class="card">
-      <div class="card-head">
-        <h2>On-device AI</h2>
-        <span id="status" class="pill">Checking…</span>
-      </div>
-      <p id="detail" class="detail"></p>
-
-      <div id="progressWrap" class="progress" hidden>
-        <div class="progress-track"><div id="progressBar" class="progress-bar"></div></div>
-        <span id="progressText" class="progress-text">0%</span>
-      </div>
-
-      <button id="setup" class="btn btn-primary" hidden>Set up on-device AI</button>
-
-      <ul class="features">
-        <li><span class="dot dot-red"></span><div><strong>Free</strong><span>No API key, account or subscription.</span></div></li>
-        <li><span class="dot dot-blue"></span><div><strong>Private</strong><span>Nothing you watch leaves your computer.</span></div></li>
-        <li><span class="dot dot-teal"></span><div><strong>Built into Chrome</strong><span>Runs on Gemini Nano, on your device.</span></div></li>
-      </ul>
-    </section>
-
-    <section class="card">
-      <h2>AI engine</h2>
-      <p class="detail">Choose what reads the videos. You can switch at any time.</p>
-      <div class="engines">
-        <label class="engine">
-          <input type="radio" name="engine" value="nano">
-          <div><strong>On-device (Gemini Nano)</strong><span>Private and offline. Slower, simpler judgements.</span></div>
-        </label>
-        <label class="engine">
-          <input type="radio" name="engine" value="gemini">
-          <div><strong>Gemini Flash (free key)</strong><span>Much faster and sharper. Video text is sent to Google.</span></div>
-        </label>
-      </div>
-      <div id="geminiFields" class="gemini-fields" hidden>
-        <label class="field-label" for="geminiKey">Gemini API key</label>
-        <input id="geminiKey" class="field" type="password" placeholder="Paste your key from Google AI Studio" autocomplete="off">
-        <p class="hint">Get a free key at <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a>. On the free tier Google may use what you send to improve its products, and there are daily limits. If the limit is hit, Skim falls back to the on-device model.</p>
-        <label class="field-label" for="geminiModel">Model</label>
-        <input id="geminiModel" class="field" type="text" placeholder="gemini-3.5-flash-lite">
-        <div class="row-actions">
-          <button id="saveEngine" class="btn btn-primary">Save</button>
-          <button id="testGemini" class="btn">Test key</button>
-          <span id="engineStatus" class="cache-status"></span>
+      <div class="hero-brand">
+        <div class="hero-logo"><img src="icons/icon128.png" alt="" width="52" height="52"></div>
+        <div>
+          <h1>Skim</h1>
+          <p>See what a video's really about before you click.</p>
         </div>
       </div>
+      <div class="hero-engine" id="heroEngine"><span class="pulse"></span><span id="heroEngineText">On-device AI</span></div>
+    </header>
+
+    <!-- Usage -->
+    <section class="card">
+      <div class="card-head">
+        <span class="icon"><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg></span>
+        <div><h2>Usage</h2><p class="sub">What Skim has done today</p></div>
+      </div>
+      <div class="stats">
+        <div class="stat"><span class="stat-num" id="statGemini">0</span><span class="stat-label"><i class="key key-blue"></i>Gemini requests</span></div>
+        <div class="stat"><span class="stat-num" id="statNano">0</span><span class="stat-label"><i class="key key-teal"></i>On-device runs</span></div>
+        <div class="stat"><span class="stat-num" id="statCached">0</span><span class="stat-label"><i class="key key-gray"></i>Saved by memory</span></div>
+      </div>
+      <div class="quota" id="quotaRow">
+        <div class="quota-head"><span>Today's Gemini cap</span><span id="quotaText">0 / 200</span></div>
+        <div class="track"><div class="bar" id="quotaBar"></div></div>
+      </div>
+      <div class="chart-wrap">
+        <div class="chart" id="chart"></div>
+        <p class="chart-caption">Last 7 days</p>
+      </div>
     </section>
 
+    <!-- Engine -->
     <section class="card">
-      <h2>Strictness</h2>
-      <p class="detail">How harsh Skim is when scoring. Changes apply straight away, after refreshing YouTube.</p>
+      <div class="card-head">
+        <span class="icon icon-red"><svg viewBox="0 0 24 24"><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/><circle cx="12" cy="12" r="3.5"/></svg></span>
+        <div><h2>AI engine</h2><p class="sub">Choose what reads the videos</p></div>
+      </div>
+
+      <div class="choices">
+        <label class="choice">
+          <input type="radio" name="engine" value="nano" data-setting="engine">
+          <span class="choice-body">
+            <strong>On-device <em class="tag">Private</em></strong>
+            <span>Gemini Nano, built into Chrome. Offline and free, but slower.</span>
+          </span>
+        </label>
+        <label class="choice">
+          <input type="radio" name="engine" value="gemini" data-setting="engine">
+          <span class="choice-body">
+            <strong>Gemini Flash <em class="tag tag-blue">Fast</em></strong>
+            <span>Google's cloud model with a free key. Quicker and sharper.</span>
+          </span>
+        </label>
+      </div>
+
+      <div class="gemini" id="geminiFields">
+        <div class="field-row">
+          <label class="field-label" for="geminiKey">API key</label>
+          <div class="input-group">
+            <input id="geminiKey" class="field" type="password" placeholder="Paste your key from Google AI Studio" autocomplete="off" data-setting="geminiKey">
+            <button id="testGemini" class="btn">Test</button>
+          </div>
+          <p class="hint" id="keyStatus">Get a free key at <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a>. Video text is sent to Google, which may use free-tier data to improve its products.</p>
+        </div>
+        <div class="field-grid">
+          <div>
+            <label class="field-label" for="geminiModel">Model</label>
+            <input id="geminiModel" class="field" type="text" placeholder="gemini-3.5-flash-lite" data-setting="geminiModel">
+          </div>
+          <div>
+            <label class="field-label" for="geminiDailyCap">Daily cap</label>
+            <input id="geminiDailyCap" class="field" type="number" min="0" step="10" data-setting="geminiDailyCap">
+          </div>
+        </div>
+        <p class="hint">After the cap, Skim switches to on-device for the rest of the day. Use 0 for no cap.</p>
+      </div>
+
+      <div class="subsection">
+        <div class="subsection-head">
+          <span>On-device model</span>
+          <span id="status" class="pill">Checking…</span>
+        </div>
+        <p id="detail" class="hint"></p>
+        <div id="progressWrap" class="progress" hidden>
+          <div class="track"><div id="progressBar" class="bar"></div></div>
+          <span id="progressText" class="progress-text">0%</span>
+        </div>
+        <button id="setup" class="btn btn-primary" hidden>Set up on-device AI</button>
+      </div>
+    </section>
+
+    <!-- Scoring -->
+    <section class="card">
+      <div class="card-head">
+        <span class="icon icon-amber"><svg viewBox="0 0 24 24"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></svg></span>
+        <div><h2>Scoring</h2><p class="sub">How harsh Skim is</p></div>
+      </div>
       <div class="segmented" role="radiogroup" aria-label="Strictness">
-        <label><input type="radio" name="strictness" value="lenient"><span>Lenient</span></label>
-        <label><input type="radio" name="strictness" value="balanced"><span>Balanced</span></label>
-        <label><input type="radio" name="strictness" value="strict"><span>Strict</span></label>
+        <label><input type="radio" name="strictness" value="lenient" data-setting="strictness"><span>Lenient</span></label>
+        <label><input type="radio" name="strictness" value="balanced" data-setting="strictness"><span>Balanced</span></label>
+        <label><input type="radio" name="strictness" value="strict" data-setting="strictness"><span>Strict</span></label>
       </div>
       <p id="strictnessHint" class="hint"></p>
     </section>
 
+    <!-- Pre-loading -->
     <section class="card">
-      <h2>How to use it</h2>
-      <ol class="steps">
-        <li>Search for something on YouTube.</li>
-        <li>Rest your cursor on a video for about half a second.</li>
-        <li>Read the verdict, summary and scores, then decide whether to click.</li>
-      </ol>
-      <div class="legend">
-        <span><i class="swatch good"></i>Good</span>
-        <span><i class="swatch mid"></i>So-so</span>
-        <span><i class="swatch bad"></i>Skip it</span>
+      <div class="card-head">
+        <span class="icon icon-teal"><svg viewBox="0 0 24 24"><path d="M13 2L4 14h7l-1 8 9-12h-7z"/></svg></span>
+        <div><h2>Pre-loading</h2><p class="sub">Have answers ready before you hover</p></div>
+        <label class="switch"><input type="checkbox" data-setting="prefetch"><span></span></label>
+      </div>
+      <div class="slider-row" id="prefetchRow">
+        <div class="slider-head"><span>Videos to pre-load per page</span><output id="prefetchCountOut">5</output></div>
+        <input type="range" min="1" max="15" step="1" data-setting="prefetchCount" id="prefetchCount">
+        <p class="hint" id="prefetchHint"></p>
       </div>
     </section>
 
-    <section class="card card-row">
-      <div>
-        <h2>Saved summaries</h2>
-        <p class="detail">Skim remembers summaries so repeat hovers are instant.</p>
+    <!-- On YouTube -->
+    <section class="card">
+      <div class="card-head">
+        <span class="icon icon-violet"><svg viewBox="0 0 24 24"><path d="M5 3l14 8-6 1.5L10 19z"/></svg></span>
+        <div><h2>On YouTube</h2><p class="sub">How Skim behaves on the page</p></div>
       </div>
-      <div class="row-actions">
-        <button id="clear" class="btn">Clear saved summaries</button>
-        <span id="cacheStatus" class="cache-status"></span>
+      <div class="slider-row">
+        <div class="slider-head"><span>Hover delay</span><output id="hoverDelayOut">350 ms</output></div>
+        <input type="range" min="150" max="1000" step="50" data-setting="hoverDelay" id="hoverDelay">
+        <p class="hint">How long to rest on a video before its panel opens.</p>
+      </div>
+      <div class="toggle-row">
+        <div><strong>Score chips on thumbnails</strong><span>Show each video's score in the corner of its thumbnail.</span></div>
+        <label class="switch"><input type="checkbox" data-setting="showBadges"><span></span></label>
       </div>
     </section>
 
-    <footer class="footer">Skim v<span id="version"></span> · <a href="https://github.com/josh-dox/Skim" target="_blank" rel="noopener">GitHub</a></footer>
+    <!-- Memory -->
+    <section class="card">
+      <div class="card-head">
+        <span class="icon icon-gray"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="5" rx="1.5"/><path d="M5 9v9a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9M10 13h4"/></svg></span>
+        <div><h2>Memory</h2><p class="sub">Remembered summaries cost nothing to show again</p></div>
+      </div>
+      <div class="toggle-row">
+        <div><strong>Remember summaries for</strong><span>Longer means fewer AI requests.</span></div>
+        <select class="field select" data-setting="cacheDays" data-number>
+          <option value="1">1 day</option>
+          <option value="7">7 days</option>
+          <option value="30">30 days</option>
+          <option value="0">Forever</option>
+        </select>
+      </div>
+      <div class="toggle-row">
+        <div><strong>Saved summaries</strong><span id="cacheCount">Counting…</span></div>
+        <button id="clear" class="btn">Clear</button>
+      </div>
+    </section>
+
+    <footer class="footer">
+      Skim v<span id="version"></span> · <a href="https://github.com/josh-dox/Skim" target="_blank" rel="noopener">GitHub</a> · Changes apply after refreshing YouTube
+    </footer>
   </main>
 
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="settings.js"></script>
   <script src="ai.js"></script>
   <script src="options.js"></script>
 </body>

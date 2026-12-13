@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Skim",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "description": "See what a YouTube video is really about before you click: free on-device AI summary, search match and clickbait rating on hover.",
   "minimum_chrome_version": "138",
   "permissions": [
@@ -28,6 +28,9 @@
       ],
       "run_at": "document_idle"
     }
+  ],
+  "web_accessible_resources": [
+    { "resources": ["icons/icon32.png"], "matches": ["https://www.youtube.com/*"] }
   ],
   "options_page": "options.html",
   "action": {

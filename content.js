@@ -3,9 +3,9 @@
 // asks the background worker for a summary, and shows a panel.
 // To feel instant, it also pre-loads summaries for the first few videos on screen.
 
-const HOVER_DELAY_MS = 350; // short pause so quick mouse passes don't trigger anything
+let HOVER_DELAY_MS = 350; // short pause so quick mouse passes don't trigger anything (from settings)
 let MAX_TRANSCRIPT_CHARS = 6000; // on-device model: smaller input = much faster (Gemini Flash gets more, see below)
-const PREFETCH_LIMIT = 10; // how many on-screen videos to pre-load per page
+let PREFETCH_LIMIT = 5; // how many on-screen videos to pre-load per page (from settings)
 const PREFETCH_CONCURRENCY = 3; // page/transcript downloads in parallel (the AI itself runs one at a time)
 
 // YouTube uses different card elements on different pages (search, home, sidebar).
@@ -22,10 +22,14 @@ let currentCard = null;
 let panel = null;
 let activeVideoId = null;
 let prefetchEnabled = true;
+let showBadges = true;
 
-chrome.storage.sync.get({ prefetch: true, engine: "nano" }).then(({ prefetch, engine }) => {
-  prefetchEnabled = prefetch;
-  if (engine === "gemini") MAX_TRANSCRIPT_CHARS = 20000; // cloud model reads more, still fast
+getSettings().then((settings) => {
+  prefetchEnabled = settings.prefetch && settings.prefetchCount > 0;
+  PREFETCH_LIMIT = settings.prefetchCount;
+  HOVER_DELAY_MS = settings.hoverDelay;
+  showBadges = settings.showBadges;
+  if (settings.engine === "gemini") MAX_TRANSCRIPT_CHARS = 20000; // cloud model reads more, still fast
   if (prefetchEnabled) observeCards();
 });
 
@@ -349,6 +353,7 @@ function badgeInfo(result) {
 }
 
 function badgeCards(videoId, result) {
+  if (!showBadges) return;
   const { text, level } = badgeInfo(result);
   for (const card of document.querySelectorAll(CARD_SELECTORS)) {
     if (getVideoId(card) !== videoId) continue;
@@ -398,6 +403,7 @@ function observeCards() {
 
 // A grey "Reading…" chip while a video waits or is being summarized.
 function markQueued(card, videoId) {
+  if (!showBadges) return;
   const host = card.querySelector("ytd-thumbnail, a#thumbnail, yt-thumbnail-view-model, a[href*='/watch']") || card;
   if (host.querySelector(":scope > .skim-badge")) return;
   const badge = document.createElement("div");
@@ -468,15 +474,27 @@ function el(tag, className, text) {
   return node;
 }
 
+function panelHeader(label) {
+  const head = el("div", "yhb-head");
+  const logo = document.createElement("img");
+  logo.src = chrome.runtime.getURL("icons/icon32.png");
+  logo.alt = "";
+  head.append(logo, el("span", "yhb-brand", "Skim"));
+  if (label) head.append(el("span", "yhb-engine", label));
+  return head;
+}
+
 function renderLoading(card) {
   const p = ensurePanel();
-  p.replaceChildren(el("div", "yhb-loading", "Reading the video…"));
+  const loading = el("div", "yhb-loading");
+  loading.append(el("span", "yhb-spinner"), el("span", "", "Reading the video…"));
+  p.replaceChildren(panelHeader(), loading);
   positionPanel(card);
   p.style.display = "block";
 }
 
 function renderError(message) {
-  ensurePanel().replaceChildren(el("div", "yhb-error", message));
+  ensurePanel().replaceChildren(panelHeader(), el("div", "yhb-error", message));
 }
 
 function scoreRow(label, value, invert = false) {
@@ -493,7 +511,7 @@ function scoreRow(label, value, invert = false) {
 }
 
 function renderResult(result) {
-  const nodes = [];
+  const nodes = [panelHeader(result.engine || "")];
   if (result.verdict) nodes.push(el("div", "yhb-verdict", result.verdict));
   nodes.push(el("p", "yhb-summary", result.summary || "No summary available."));
 

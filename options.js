@@ -1,29 +1,188 @@
-const statusEl = document.getElementById("status");
-const detailEl = document.getElementById("detail");
-const setupBtn = document.getElementById("setup");
-const progressWrap = document.getElementById("progressWrap");
-const progressBar = document.getElementById("progressBar");
-const progressText = document.getElementById("progressText");
-const cacheStatus = document.getElementById("cacheStatus");
+// options.js — the settings page. Every control with data-setting saves itself on change.
+
+const $ = (id) => document.getElementById(id);
+let settings = { ...SKIM_DEFAULTS };
 
 document.getElementById("version").textContent = chrome.runtime.getManifest().version;
 
+// ---------- Toast ----------
+let toastTimer = null;
+function toast(text) {
+  const t = $("toast");
+  t.textContent = text;
+  t.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove("show"), 1600);
+}
+
+// ---------- Generic settings binding ----------
+function readValue(el) {
+  if (el.type === "checkbox") return el.checked;
+  if (el.type === "range" || el.type === "number" || "number" in el.dataset) return Number(el.value) || 0;
+  return el.value.trim();
+}
+
+function fillControls() {
+  for (const el of document.querySelectorAll("[data-setting]")) {
+    const value = settings[el.dataset.setting];
+    if (el.type === "checkbox") el.checked = Boolean(value);
+    else if (el.type === "radio") el.checked = String(value) === el.value;
+    else el.value = value;
+  }
+}
+
+document.addEventListener("change", async (event) => {
+  const el = event.target.closest("[data-setting]");
+  if (!el) return;
+  const key = el.dataset.setting;
+  settings[key] = readValue(el);
+  await chrome.storage.sync.set({ [key]: settings[key] });
+  updateDerived();
+  toast(key === "geminiKey" ? "API key saved" : "Saved");
+});
+
+document.addEventListener("input", (event) => {
+  if (event.target.type === "range") paintRange(event.target);
+});
+
+// ---------- Things that depend on settings ----------
+const STRICTNESS_HINTS = {
+  lenient: "Gives videos the benefit of the doubt. Only obvious ads and off-topic videos score low.",
+  balanced: "Recommended. Good videos score well; ads, clickbait and off-topic videos are marked down.",
+  strict: "High scores must be earned. Self-promotion and missing transcripts count against a video."
+};
+
+function paintRange(input) {
+  const pct = ((input.value - input.min) / (input.max - input.min)) * 100;
+  input.style.setProperty("--fill", `${pct}%`);
+  if (input.id === "prefetchCount") {
+    $("prefetchCountOut").textContent = input.value;
+    $("prefetchHint").textContent =
+      settings.engine === "gemini"
+        ? `Up to ${input.value} Gemini requests per page of results, even for videos you don't hover.`
+        : `Up to ${input.value} on-device runs per page. Lower is gentler on your computer.`;
+  }
+  if (input.id === "hoverDelay") $("hoverDelayOut").textContent = `${input.value} ms`;
+}
+
+function updateDerived() {
+  const gemini = settings.engine === "gemini";
+  $("geminiFields").hidden = !gemini;
+  $("strictnessHint").textContent = STRICTNESS_HINTS[settings.strictness] || "";
+  $("prefetchRow").classList.toggle("disabled", !settings.prefetch);
+  document.querySelectorAll('input[type="range"]').forEach(paintRange);
+
+  const hero = $("heroEngine");
+  const missingKey = gemini && !settings.geminiKey;
+  $("heroEngineText").textContent = missingKey ? "Gemini Flash · add a key" : gemini ? "Gemini Flash" : "On-device AI";
+  hero.classList.toggle("warn", missingKey);
+  renderUsage();
+}
+
+// ---------- Usage ----------
+function dayKey(date) {
+  return date.toLocaleDateString("en-CA");
+}
+
+async function renderUsage() {
+  const { usage = {} } = await chrome.storage.local.get("usage");
+  const today = usage[dayKey(new Date())] || {};
+  $("statGemini").textContent = today.gemini || 0;
+  $("statNano").textContent = today.nano || 0;
+  $("statCached").textContent = today.cached || 0;
+
+  const cap = settings.geminiDailyCap;
+  const showQuota = settings.engine === "gemini" && cap > 0;
+  $("quotaRow").hidden = !showQuota;
+  if (showQuota) {
+    const used = today.gemini || 0;
+    $("quotaText").textContent = `${used} / ${cap}`;
+    $("quotaBar").style.width = `${Math.min(100, (used / cap) * 100)}%`;
+    $("quotaBar").classList.toggle("full", used >= cap);
+  }
+
+  // Seven-day stacked bars.
+  const days = [];
+  for (let i = 6; i >= 0; i--) {
+    const d = new Date();
+    d.setDate(d.getDate() - i);
+    days.push({ date: d, ...(usage[dayKey(d)] || {}) });
+  }
+  const max = Math.max(1, ...days.map((d) => (d.gemini || 0) + (d.nano || 0) + (d.cached || 0)));
+  $("chart").replaceChildren(
+    ...days.map((d, i) => {
+      const col = document.createElement("div");
+      col.className = `day${i === 6 ? " today" : ""}`;
+      const bar = document.createElement("div");
+      bar.className = "day-bar";
+      const total = (d.gemini || 0) + (d.nano || 0) + (d.cached || 0);
+      bar.style.height = `${Math.max(4, (total / max) * 100)}%`;
+      bar.title = `${d.gemini || 0} Gemini · ${d.nano || 0} on-device · ${d.cached || 0} from memory`;
+      for (const [cls, n] of [["g", d.gemini], ["n", d.nano], ["c", d.cached]]) {
+        if (!n) continue;
+        const seg = document.createElement("i");
+        seg.className = cls;
+        seg.style.height = `${(n / total) * 100}%`;
+        bar.append(seg);
+      }
+      const label = document.createElement("span");
+      label.textContent = i === 6 ? "Today" : d.date.toLocaleDateString(undefined, { weekday: "short" });
+      col.append(bar, label);
+      return col;
+    })
+  );
+}
+
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area !== "local") return;
+  if (changes.usage) renderUsage();
+  countCache();
+});
+
+// ---------- Gemini key test ----------
+$("testGemini").addEventListener("click", async () => {
+  const key = $("geminiKey").value.trim();
+  const status = $("keyStatus");
+  if (!key) {
+    status.className = "hint error";
+    status.textContent = "Paste your API key first.";
+    return;
+  }
+  status.className = "hint";
+  status.textContent = "Testing…";
+  try {
+    const started = performance.now();
+    await promptGemini(
+      "TITLE: How to study for exams\nTRANSCRIPT: Use active recall and spaced repetition.\n\nAnswer every field.",
+      false,
+      key,
+      $("geminiModel").value.trim()
+    );
+    status.className = "hint ok";
+    status.textContent = `✓ Key works. Answered in ${((performance.now() - started) / 1000).toFixed(1)}s.`;
+  } catch (err) {
+    status.className = "hint error";
+    status.textContent = err.message;
+  }
+});
+
+// ---------- On-device model status ----------
 const MESSAGES = {
-  available: ["Ready", "ok", "You're all set. Hover over a video on YouTube to try it."],
-  downloadable: ["Not set up", "warn", "Download Chrome's AI model to get started. It's a one-time download of a few gigabytes, so use Wi-Fi."],
-  downloading: ["Downloading", "warn", "Chrome is downloading the AI model. This can take a few minutes. You can keep browsing in the meantime."],
-  unavailable: ["Not supported", "bad", "Chrome's built-in AI needs about 22 GB of free disk space and either a GPU with more than 4 GB of video memory, or 16 GB of RAM and 4+ CPU cores."],
-  unsupported: ["Update Chrome", "bad", "Update Chrome to version 138 or later on Windows, macOS, Linux or a Chromebook Plus."]
+  available: ["Ready", "ok", "Downloaded and ready to use."],
+  downloadable: ["Not set up", "warn", "Download Chrome's AI model once (a few gigabytes) to use it or as a backup."],
+  downloading: ["Downloading", "warn", "Chrome is downloading the model. You can keep browsing."],
+  unavailable: ["Not supported", "bad", "This computer can't run Chrome's built-in AI. Use Gemini Flash instead."],
+  unsupported: ["Update Chrome", "bad", "Update Chrome to version 138 or later, or use Gemini Flash."]
 };
 
 function setProgress(fraction) {
   const pct = Math.round(fraction * 100);
-  progressWrap.hidden = false;
-  progressBar.style.width = `${pct}%`;
-  progressText.textContent = `${pct}%`;
+  $("progressWrap").hidden = false;
+  $("progressBar").style.width = `${pct}%`;
+  $("progressText").textContent = `${pct}%`;
 }
 
-async function refresh() {
+async function refreshModel() {
   let status;
   try {
     status = await getModelStatus();
@@ -31,20 +190,17 @@ async function refresh() {
     status = "unavailable";
   }
   const [label, cls, detail] = MESSAGES[status] || [status, "warn", ""];
-  statusEl.textContent = label;
-  statusEl.className = `pill ${cls}`;
-  detailEl.textContent = detail;
-  setupBtn.hidden = !(status === "downloadable" || status === "downloading");
-  setupBtn.textContent = status === "downloading" ? "Show download progress" : "Set up on-device AI";
-  if (status === "available") progressWrap.hidden = true;
+  $("status").textContent = label;
+  $("status").className = `pill ${cls}`;
+  $("detail").textContent = detail;
+  $("setup").hidden = !(status === "downloadable" || status === "downloading");
+  $("setup").textContent = status === "downloading" ? "Show download progress" : "Set up on-device AI";
+  if (status === "available") $("progressWrap").hidden = true;
   return status;
 }
 
-// Creating a session needs a click from the user the first time, which starts (or attaches to) the model download.
-setupBtn.addEventListener("click", async () => {
-  setupBtn.disabled = true;
-  statusEl.textContent = "Downloading";
-  statusEl.className = "pill warn";
+$("setup").addEventListener("click", async () => {
+  $("setup").disabled = true;
   setProgress(0);
   try {
     const session = await LanguageModel.create({
@@ -56,102 +212,40 @@ setupBtn.addEventListener("click", async () => {
     session.destroy();
     setProgress(1);
   } catch (err) {
-    detailEl.textContent = `Setup didn't finish: ${err.message}`;
+    $("detail").textContent = `Setup didn't finish: ${err.message}`;
   } finally {
-    setupBtn.disabled = false;
-    refresh();
+    $("setup").disabled = false;
+    refreshModel();
   }
 });
 
-document.getElementById("clear").addEventListener("click", async () => {
+// ---------- Memory ----------
+async function countCache() {
+  const all = await chrome.storage.local.get(null);
+  const n = Object.keys(all).filter((k) => k.startsWith("skim:")).length;
+  $("cacheCount").textContent = n === 1 ? "1 video remembered." : `${n} videos remembered.`;
+}
+
+$("clear").addEventListener("click", async () => {
   const all = await chrome.storage.local.get(null);
   const keys = Object.keys(all).filter((k) => k.startsWith("skim:") || k.startsWith("yhb:"));
   await chrome.storage.local.remove(keys);
-  cacheStatus.textContent = keys.length === 1 ? "Cleared 1 summary" : `Cleared ${keys.length} summaries`;
-  setTimeout(() => (cacheStatus.textContent = ""), 2500);
+  toast(keys.length === 1 ? "Cleared 1 summary" : `Cleared ${keys.length} summaries`);
+  countCache();
 });
 
-// Keep the status fresh while the model downloads in the background.
-refresh().then((status) => {
+// ---------- Start ----------
+getSettings().then((loaded) => {
+  settings = loaded;
+  fillControls();
+  updateDerived();
+  countCache();
+});
+
+refreshModel().then((status) => {
   if (status === "downloading" || status === "downloadable") {
     const timer = setInterval(async () => {
-      if ((await refresh()) === "available") clearInterval(timer);
+      if ((await refreshModel()) === "available") clearInterval(timer);
     }, 5000);
   }
 });
-
-// ---------- AI engine ----------
-const geminiFields = document.getElementById("geminiFields");
-const keyInput = document.getElementById("geminiKey");
-const modelInput = document.getElementById("geminiModel");
-const engineStatus = document.getElementById("engineStatus");
-
-function showEngineStatus(text, isError = false) {
-  engineStatus.textContent = text;
-  engineStatus.classList.toggle("error", isError);
-}
-
-function selectedEngine() {
-  return document.querySelector('input[name="engine"]:checked')?.value || "nano";
-}
-
-chrome.storage.sync.get({ engine: "nano", geminiKey: "", geminiModel: "" }).then(({ engine, geminiKey, geminiModel }) => {
-  document.querySelector(`input[name="engine"][value="${engine}"]`).checked = true;
-  keyInput.value = geminiKey;
-  modelInput.value = geminiModel;
-  geminiFields.hidden = engine !== "gemini";
-});
-
-document.querySelectorAll('input[name="engine"]').forEach((radio) =>
-  radio.addEventListener("change", async () => {
-    geminiFields.hidden = selectedEngine() !== "gemini";
-    if (selectedEngine() === "nano") {
-      await chrome.storage.sync.set({ engine: "nano" });
-      showEngineStatus("");
-    }
-  })
-);
-
-document.getElementById("saveEngine").addEventListener("click", async () => {
-  const key = keyInput.value.trim();
-  if (!key) return showEngineStatus("Paste your API key first", true);
-  await chrome.storage.sync.set({ engine: "gemini", geminiKey: key, geminiModel: modelInput.value.trim() });
-  showEngineStatus("Saved. Refresh YouTube to use it.");
-});
-
-document.getElementById("testGemini").addEventListener("click", async () => {
-  const key = keyInput.value.trim();
-  if (!key) return showEngineStatus("Paste your API key first", true);
-  showEngineStatus("Testing…");
-  try {
-    const started = performance.now();
-    await promptGemini(
-      'TITLE: How to study for exams\nTRANSCRIPT: Use active recall and spaced repetition.\n\nGive the verdict, summary and the other fields.',
-      false,
-      key,
-      modelInput.value.trim()
-    );
-    showEngineStatus(`Works (${((performance.now() - started) / 1000).toFixed(1)}s)`);
-  } catch (err) {
-    showEngineStatus(err.message, true);
-  }
-});
-
-// ---------- Strictness ----------
-const STRICTNESS_HINTS = {
-  lenient: "Gives videos the benefit of the doubt. Only obvious ads and off-topic videos score low.",
-  balanced: "The default. Good videos score well; ads, clickbait and off-topic videos are marked down.",
-  strict: "High scores must be earned. Self-promotion and missing transcripts count against a video."
-};
-const strictnessHint = document.getElementById("strictnessHint");
-
-chrome.storage.sync.get({ strictness: "balanced" }).then(({ strictness }) => {
-  document.querySelector(`input[name="strictness"][value="${strictness}"]`).checked = true;
-  strictnessHint.textContent = STRICTNESS_HINTS[strictness];
-});
-document.querySelectorAll('input[name="strictness"]').forEach((radio) =>
-  radio.addEventListener("change", async () => {
-    await chrome.storage.sync.set({ strictness: radio.value });
-    strictnessHint.textContent = STRICTNESS_HINTS[radio.value];
-  })
-);

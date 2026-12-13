@@ -14,7 +14,16 @@
   line-height: 1.45;
   box-shadow: 0 8px 28px rgba(0, 0, 0, 0.45);
   border: 1px solid #3a3a3a;
+  border-top: 2px solid #f50c0c;
 }
+
+#yhb-panel .yhb-head { display: flex; align-items: center; gap: 6px; margin-bottom: 10px; }
+#yhb-panel .yhb-head img { width: 16px; height: 16px; }
+#yhb-panel .yhb-brand { font-size: 12px; font-weight: 700; color: #fff; letter-spacing: 0.01em; }
+#yhb-panel .yhb-engine { margin-left: auto; font-size: 11px; color: #888; }
+#yhb-panel .yhb-loading { display: flex; align-items: center; gap: 8px; }
+#yhb-panel .yhb-spinner { width: 14px; height: 14px; border-radius: 50%; border: 2px solid #444; border-top-color: #f50c0c; animation: yhb-spin 0.8s linear infinite; }
+@keyframes yhb-spin { to { transform: rotate(360deg); } }
 
 #yhb-panel .yhb-verdict {
   font-size: 15px;
