@@ -5,7 +5,7 @@
 <h3 align="center">See what a YouTube video is really about — before you click.</h3>
 
 <p align="center">
-  <img alt="Version" src="https://img.shields.io/badge/version-0.14.0-e50b0b?style=flat-square">
+  <img alt="Version" src="https://img.shields.io/badge/version-0.14.1-e50b0b?style=flat-square">
   <img alt="Chrome" src="https://img.shields.io/badge/Chrome-138%2B-e50b0b?style=flat-square&logo=googlechrome&logoColor=white">
   <img alt="Manifest V3" src="https://img.shields.io/badge/Manifest-V3-444?style=flat-square">
   <img alt="Free" src="https://img.shields.io/badge/cost-free-1f9d55?style=flat-square">
