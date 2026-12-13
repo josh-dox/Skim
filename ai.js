@@ -38,23 +38,44 @@ function buildSchema(hasQuery) {
   return { type: "object", properties, required, additionalProperties: false };
 }
 
+// A warm "base" session is kept around and cloned for each prompt.
+// Cloning skips the setup cost of creating a fresh session every time.
+let baseSession = null;
+let knownAvailable = false;
+
+async function getBaseSession() {
+  if (!baseSession) {
+    baseSession = LanguageModel.create({
+      ...MODEL_OPTIONS,
+      initialPrompts: [{ role: "system", content: SYSTEM_PROMPT }]
+    }).catch((err) => {
+      baseSession = null;
+      throw err;
+    });
+  }
+  return baseSession;
+}
+
 // Runs one prompt on the on-device model and returns the raw JSON text.
 async function promptOnDevice(prompt, hasQuery) {
-  const status = await getModelStatus();
-  if (status === "unsupported") {
-    throw new Error("This version of Chrome doesn't have built-in AI. Update to Chrome 138 or later.");
-  }
-  if (status === "unavailable") {
-    throw new Error("This computer can't run Chrome's built-in AI. See the README for hardware requirements.");
-  }
-  if (status !== "available") {
-    throw new Error("The on-device AI model isn't ready yet. Open Skim's settings and click \"Set up on-device AI\".");
+  if (!knownAvailable) {
+    const status = await getModelStatus();
+    if (status === "unsupported") {
+      throw new Error("This version of Chrome doesn't have built-in AI. Update to Chrome 138 or later.");
+    }
+    if (status === "unavailable") {
+      throw new Error("This computer can't run Chrome's built-in AI. See the README for hardware requirements.");
+    }
+    if (status !== "available") {
+      throw new Error("The on-device AI model isn't ready yet. Open Skim's settings and click \"Set up on-device AI\".");
+    }
+    knownAvailable = true;
   }
 
-  const session = await LanguageModel.create({
-    ...MODEL_OPTIONS,
-    initialPrompts: [{ role: "system", content: SYSTEM_PROMPT }]
-  });
+  const base = await getBaseSession();
+  const session = typeof base.clone === "function"
+    ? await base.clone()
+    : await LanguageModel.create({ ...MODEL_OPTIONS, initialPrompts: [{ role: "system", content: SYSTEM_PROMPT }] });
   try {
     return await session.prompt(prompt, { responseConstraint: buildSchema(hasQuery) });
   } finally {

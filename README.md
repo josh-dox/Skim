@@ -63,7 +63,7 @@ hover (600 ms) → content.js gets the video ID
 
 - **The on-device model is small.** Summaries are simpler than a large cloud model's, and long transcripts are trimmed to fit its context window (Skim retries with less text if needed).
 - **Not every computer can run it.** See requirements above; phones aren't supported.
-- **Transcripts aren't always available.** Some videos have no captions, and YouTube sometimes blocks direct caption requests. Skim then judges from the title and description and says so.
+- **Transcripts aren't always available.** Skim reads them through YouTube's own transcript panel, with the caption file as a backup. Videos with no captions fall back to the title and description, and the panel says which one it used.
 - **YouTube changes its page structure often.** If hovering stops working, check `CARD_SELECTORS` at the top of `content.js`.
 - **Saved summaries never expire yet.** Use *Clear saved summaries* in settings.
 
@@ -73,6 +73,7 @@ hover (600 ms) → content.js gets the video ID
 - [x] v2 – search-match, clickbait and filler scores
 - [x] v2.1 – free, on-device AI (no API key)
 - [x] v2.2 – redesigned settings page with logo, live download progress, light and dark mode
+- [x] v2.3 – faster: pre-loads summaries for videos on screen, shorter prompts, warm AI session; reads transcripts through YouTube's transcript panel and shows a ✓ when it did
 - [ ] Design polish across the whole extension: hover panel styling, icons, loading animation, consistent branding
 - [ ] v3 – cache expiry, adjustable hover delay, keyboard toggle
 - [ ] v4 – optional cloud model for computers that can't run on-device AI

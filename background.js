@@ -3,8 +3,8 @@
 
 importScripts("ai.js");
 
-const CACHE_PREFIX = "skim:v2:";
-const TRANSCRIPT_BUDGETS = [12000, 6000, 2500]; // characters; shrink and retry if the model's context is full
+const CACHE_PREFIX = "skim:v3:";
+const TRANSCRIPT_BUDGETS = [6000, 3500, 2000]; // characters; shrink and retry if the model's context is full
 const inFlight = new Map(); // avoids duplicate work if you hover the same video twice quickly
 
 function cacheKey(videoId, query) {
@@ -24,13 +24,13 @@ TITLE: ${data.title}
 CHANNEL: ${data.channel}
 LENGTH: about ${minutes} minutes
 DESCRIPTION:
-${(data.description || "").slice(0, 1500)}
+${(data.description || "").slice(0, 800)}
 
 ${source}
 
 Give:
 - verdict: a punchy 3-8 word verdict, e.g. "Solid, practical, gets to the point"
-- summary: 2-3 sentences on what the video actually covers and any concrete takeaways
+- summary: 2 short sentences on what the video actually covers and any concrete takeaways
 ${query ? "- match_score: 0-10, how well the video answers the viewer's search\n" : ""}- clickbait_score: 0-10, how much the title overpromises compared with the content (10 = pure bait)
 - filler_score: 0-10, how much of the video is intro, sponsor reads, padding or repetition (10 = mostly filler)`;
 }
@@ -116,7 +116,7 @@ async function summarize({ videoId, query = "", data }) {
 
   const job = (async () => {
     const result = await summarizeWithRetries(data, query);
-    const stored = { ...result, hadTranscript: Boolean(data.transcript), savedAt: Date.now() };
+    const stored = { ...result, hadTranscript: Boolean(data.transcript), transcriptWords: data.transcriptWords || 0, savedAt: Date.now() };
     await chrome.storage.local.set({ [key]: stored });
     return stored;
   })();
