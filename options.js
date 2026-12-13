@@ -136,3 +136,22 @@ document.getElementById("testGemini").addEventListener("click", async () => {
     showEngineStatus(err.message, true);
   }
 });
+
+// ---------- Strictness ----------
+const STRICTNESS_HINTS = {
+  lenient: "Gives videos the benefit of the doubt. Only obvious ads and off-topic videos score low.",
+  balanced: "The default. Good videos score well; ads, clickbait and off-topic videos are marked down.",
+  strict: "High scores must be earned. Self-promotion and missing transcripts count against a video."
+};
+const strictnessHint = document.getElementById("strictnessHint");
+
+chrome.storage.sync.get({ strictness: "balanced" }).then(({ strictness }) => {
+  document.querySelector(`input[name="strictness"][value="${strictness}"]`).checked = true;
+  strictnessHint.textContent = STRICTNESS_HINTS[strictness];
+});
+document.querySelectorAll('input[name="strictness"]').forEach((radio) =>
+  radio.addEventListener("change", async () => {
+    await chrome.storage.sync.set({ strictness: radio.value });
+    strictnessHint.textContent = STRICTNESS_HINTS[radio.value];
+  })
+);

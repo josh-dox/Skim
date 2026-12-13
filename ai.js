@@ -10,7 +10,7 @@ const MODEL_OPTIONS = {
 const SYSTEM_PROMPT =
   "You help people decide whether a YouTube video is worth watching before they click. " +
   "You read a video's title, description and transcript, then give an honest, specific assessment. " +
-  "You are a strict, skeptical critic: most videos are average, and only a few deserve praise. " +
+  "You are a fair but skeptical critic: most videos are average, and only a few deserve praise. " +
   "Never invent details that are not in the material you are given.";
 
 function hasBuiltInAI() {
@@ -30,7 +30,8 @@ function buildSchema(hasQuery) {
   const properties = {
     verdict: { type: "string" },
     summary: { type: "string" },
-    is_advertisement: { type: "boolean" },
+    promotion: pick("none", "sponsor_segment", "self_promo", "advertisement"),
+    promo_note: { type: "string" },
     title_overpromises: pick("no", "somewhat", "heavily"),
     filler: pick("little", "some", "lots"),
     depth: pick("superficial", "basic", "thorough"),

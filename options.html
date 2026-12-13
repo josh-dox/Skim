@@ -66,6 +66,17 @@
     </section>
 
     <section class="card">
+      <h2>Strictness</h2>
+      <p class="detail">How harsh Skim is when scoring. Changes apply straight away, after refreshing YouTube.</p>
+      <div class="segmented" role="radiogroup" aria-label="Strictness">
+        <label><input type="radio" name="strictness" value="lenient"><span>Lenient</span></label>
+        <label><input type="radio" name="strictness" value="balanced"><span>Balanced</span></label>
+        <label><input type="radio" name="strictness" value="strict"><span>Strict</span></label>
+      </div>
+      <p id="strictnessHint" class="hint"></p>
+    </section>
+
+    <section class="card">
       <h2>How to use it</h2>
       <ol class="steps">
         <li>Search for something on YouTube.</li>

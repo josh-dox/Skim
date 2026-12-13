@@ -339,7 +339,7 @@ function pump() {
 // ---------- Badges: a small chip on each thumbnail once its summary is ready ----------
 
 function badgeInfo(result) {
-  if (result.is_advertisement) return { text: "Ad / promo", level: "bad" };
+  if (result.is_advertisement) return { text: "Ad", level: "bad" };
   if (result.match_score !== null && result.match_score !== undefined) {
     const v = result.match_score;
     return { text: `${v}/10 match`, level: v >= 7 ? "good" : v <= 3 ? "bad" : "mid" };
@@ -506,7 +506,11 @@ function renderResult(result) {
   nodes.push(scores);
 
   if (result.is_advertisement) {
-    nodes.push(el("div", "yhb-note yhb-warn", "Looks like an ad or a sales pitch."));
+    nodes.push(el("div", "yhb-note yhb-warn", `Looks like an ad or sales pitch${result.promo_note ? `: ${result.promo_note}` : "."}`));
+  } else if (result.promotion === "self_promo") {
+    nodes.push(el("div", "yhb-note", `Plugs the creator's own stuff${result.promo_note ? `: ${result.promo_note}` : "."}`));
+  } else if (result.promotion === "sponsor_segment") {
+    nodes.push(el("div", "yhb-note", `Has a sponsor segment${result.promo_note ? `: ${result.promo_note}` : "."}`));
   }
   if (result.hadTranscript === false) {
     nodes.push(el("div", "yhb-note", "No transcript found, so this is based on the title and description only."));

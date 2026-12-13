@@ -82,6 +82,7 @@ hover (600 ms) → content.js gets the video ID
 - [x] v0.4 – thumbnail badges when a summary is ready, 3 videos pre-loaded in parallel, hovered video jumps the queue
 - [x] v0.5 – strict scoring: the AI answers specific questions and fixed rules turn them into scores; ads and sponsored videos are skipped
 - [x] v0.6 – optional Gemini Flash engine (free API key) for much faster, sharper results, with automatic fallback to on-device; handles stale tabs after updates
+- [x] v0.7 – smarter ad detection (sponsor read vs. self-promo vs. real ad, with the reason shown) and a Lenient / Balanced / Strict setting that re-scores instantly
 - [ ] Design polish across the whole extension: hover panel styling, icons, loading animation, consistent branding
 - [ ] v3 – cache expiry, adjustable hover delay, keyboard toggle
 - [ ] v4 – optional cloud model for computers that can't run on-device AI

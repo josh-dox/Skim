@@ -3,7 +3,7 @@
 
 importScripts("ai.js", "scoring.js");
 
-const CACHE_PREFIX = "skim:v5:";
+const CACHE_PREFIX = "skim:v6:";
 const TRANSCRIPT_BUDGETS = [6000, 3500, 2000]; // on-device model
 const GEMINI_BUDGET = 20000; // cloud model has room for much more // characters; shrink and retry if the model's context is full
 const inFlight = new Map(); // avoids duplicate work if you hover the same video twice quickly
@@ -32,7 +32,8 @@ ${source}
 Answer strictly. When in doubt, choose the less flattering option.
 - verdict: a blunt 3-8 word verdict, e.g. "Solid, practical, gets to the point" or "Mostly hype, little substance"
 - summary: 2 short sentences on what the video actually covers and any concrete takeaways
-- is_advertisement: true if this is an ad, a sponsored promotion, or mainly sells a product or service
+- promotion: "none" if nothing is being sold; "sponsor_segment" if it has a sponsor read but is otherwise a real video; "self_promo" if the creator plugs their own course, product or channel but still delivers real content; "advertisement" ONLY if the whole video exists to sell something (a commercial, product ad or sales pitch with little value on its own)
+- promo_note: if promotion is not "none", up to 8 words naming what is promoted (e.g. "Sponsor read for a VPN"); otherwise ""
 - title_overpromises: does the title promise more than the content delivers? "no", "somewhat" or "heavily"
 - filler: how much is intros, sponsor reads, padding or repetition? "little", "some" or "lots"
 - depth: "superficial" (vague, generic), "basic" (some useful specifics) or "thorough" (detailed, well explained)
@@ -121,7 +122,7 @@ async function getEngine() {
 // Gemini Flash: fast, runs in parallel, no queue. Falls back to the on-device model if it fails.
 async function summarizeWithGemini(engine, data, query) {
   const text = await promptGemini(buildPrompt(data, query, GEMINI_BUDGET), Boolean(query), engine.key, engine.model);
-  return { ...scoreAnswers(parseAnswers(text), data, query), engine: "Gemini Flash" };
+  return { answers: parseAnswers(text), engine: "Gemini Flash" };
 }
 
 async function summarizeWithRetries(data, query) {
@@ -129,7 +130,7 @@ async function summarizeWithRetries(data, query) {
   for (const budget of TRANSCRIPT_BUDGETS) {
     try {
       const text = await runModel(buildPrompt(data, query, budget), Boolean(query));
-      return scoreAnswers(parseAnswers(text), data, query);
+      return { answers: parseAnswers(text), engine: "On-device" };
     } catch (err) {
       lastError = err;
       // Too much text for the small on-device model: try again with less transcript.
@@ -145,8 +146,11 @@ async function summarizeWithRetries(data, query) {
 async function summarize({ videoId, query = "", data, priority = false }) {
   const key = cacheKey(videoId, query);
 
+  const { strictness = "balanced" } = await chrome.storage.sync.get("strictness");
+  const forDisplay = (stored) => ({ ...stored, ...scoreAnswers(stored.answers, stored.meta, query, strictness) });
+
   const cached = (await chrome.storage.local.get(key))[key];
-  if (cached) return { ...cached, cached: true };
+  if (cached?.answers) return { ...forDisplay(cached), cached: true };
 
   // First pass from the content script: no data yet, so ask it to fetch some.
   if (!data) return { needsData: true };
@@ -166,9 +170,9 @@ async function summarize({ videoId, query = "", data, priority = false }) {
     } else {
       result = await enqueueModel(videoId, priority, () => summarizeWithRetries(data, query));
     }
-    const stored = { ...result, hadTranscript: Boolean(data.transcript), transcriptWords: data.transcriptWords || 0, transcriptSource: data.transcriptSource || null, transcriptFailures: data.transcriptFailures || "", savedAt: Date.now() };
+    const stored = { ...result, meta: buildMeta(data, query), hadTranscript: Boolean(data.transcript), transcriptWords: data.transcriptWords || 0, transcriptSource: data.transcriptSource || null, transcriptFailures: data.transcriptFailures || "", savedAt: Date.now() };
     await chrome.storage.local.set({ [key]: stored });
-    return stored;
+    return forDisplay(stored);
   })();
 
   inFlight.set(key, job);

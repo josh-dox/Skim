@@ -34,35 +34,71 @@ function titleBaitSignals(title) {
 
 const clamp = (v) => Math.max(0, Math.min(10, Math.round(v)));
 
-function scoreAnswers(answers, data, query) {
+// How harsh Skim is. Chosen in settings; scores are recalculated instantly, no AI re-run needed.
+const STRICTNESS = {
+  lenient: { base: { exact: 7, related: 4, different: 1 }, coverageCap: 5, noTranscriptCap: 9, adCap: 4, selfPromo: 0, baitCap: 8 },
+  balanced: { base: { exact: 6, related: 3, different: 0 }, coverageCap: 4, noTranscriptCap: 8, adCap: 2, selfPromo: -1, baitCap: 7 },
+  strict: { base: { exact: 5, related: 2, different: 0 }, coverageCap: 3, noTranscriptCap: 7, adCap: 1, selfPromo: -2, baitCap: 6 }
+};
+
+// Facts about the video that the rules need, saved alongside the AI's answers.
+function buildMeta(data, query) {
+  return {
+    title: data.title || "",
+    hasTranscript: Boolean(data.transcript),
+    coverage: query ? keywordCoverage(query, data) : 1
+  };
+}
+
+// answers: the AI's multiple-choice answers. meta: from buildMeta. Returns display scores.
+function scoreAnswers(answers, meta, query, strictness = "balanced") {
+  const rules = STRICTNESS[strictness] || STRICTNESS.balanced;
+
+  // Promotion, in degrees. A real video with a sponsor read or a course plug is not an ad.
+  let promotion = ["none", "sponsor_segment", "self_promo", "advertisement"].includes(answers.promotion)
+    ? answers.promotion
+    : "none";
+  // Sanity check: something that teaches several concrete things in depth is a real video, not a commercial.
+  if (
+    promotion === "advertisement" &&
+    strictness !== "strict" &&
+    meta.hasTranscript &&
+    answers.depth !== "superficial" &&
+    (answers.concrete_takeaways || 0) >= 3
+  ) {
+    promotion = "self_promo";
+  }
+
   const out = {
     verdict: String(answers.verdict || ""),
     summary: String(answers.summary || ""),
-    is_advertisement: Boolean(answers.is_advertisement)
+    promotion,
+    promo_note: promotion === "none" ? "" : String(answers.promo_note || ""),
+    is_advertisement: promotion === "advertisement"
   };
 
-  // Clickbait: model's judgment of overpromising, plus title red flags.
+  // Clickbait: the AI's judgment of overpromising, plus title red flags.
   const over = { no: 1, somewhat: 5, heavily: 8 }[answers.title_overpromises] ?? 4;
-  out.clickbait_score = clamp(over + Math.min(2, titleBaitSignals(data.title || "")));
+  out.clickbait_score = clamp(over + Math.min(2, titleBaitSignals(meta.title)));
 
-  // Filler.
-  out.filler_score = { little: 2, some: 5, lots: 8 }[answers.filler] ?? 5;
+  // Filler (a sponsor read counts as a bit of filler).
+  out.filler_score = clamp(({ little: 2, some: 5, lots: 8 }[answers.filler] ?? 5) + (promotion === "sponsor_segment" ? 1 : 0));
 
   // Match: built up from evidence, so a high score has to be earned.
   if (query) {
     let topic = answers.topic_match;
-    const coverage = keywordCoverage(query, data);
-    if (topic === "exact" && coverage < 0.5) topic = "related"; // model said exact, but the words aren't there
+    if (topic === "exact" && meta.coverage < 0.5) topic = "related"; // the AI said exact, but the words aren't there
 
-    let match = { exact: 5, related: 2, different: 0 }[topic] ?? 2;
+    let match = rules.base[topic] ?? rules.base.related;
     if (answers.answers_search_directly && topic !== "different") match += 2;
     match += { superficial: 0, basic: 1, thorough: 2 }[answers.depth] ?? 0;
     if ((answers.concrete_takeaways || 0) >= 3) match += 1;
+    if (promotion === "self_promo") match += rules.selfPromo;
 
-    if (!data.transcript) match = Math.min(match, 7); // can't be sure without hearing the video
-    if (coverage < 0.34) match = Math.min(match, 3);
-    if (out.is_advertisement) match = Math.min(match, 1);
-    if (out.clickbait_score >= 8) match = Math.min(match, 6);
+    if (!meta.hasTranscript) match = Math.min(match, rules.noTranscriptCap);
+    if (meta.coverage < 0.34) match = Math.min(match, rules.coverageCap);
+    if (promotion === "advertisement") match = Math.min(match, rules.adCap);
+    if (out.clickbait_score >= 8) match = Math.min(match, rules.baitCap);
     out.match_score = clamp(match);
   } else {
     out.match_score = null;

@@ -140,3 +140,10 @@ h2 { margin: 0; font-size: 17px; font-weight: 700; }
 .gemini-fields .row-actions { margin-top: 14px; }
 .gemini-fields .btn-primary { margin-top: 0; }
 .cache-status.error { color: var(--bad); }
+
+.segmented { display: inline-flex; margin-top: 14px; padding: 3px; border-radius: 10px; background: var(--bg); border: 1px solid var(--border); }
+.segmented label { cursor: pointer; }
+.segmented input { position: absolute; opacity: 0; pointer-events: none; }
+.segmented span { display: block; padding: 7px 16px; border-radius: 8px; font-size: 14px; font-weight: 600; color: var(--muted); }
+.segmented input:checked + span { background: var(--card); color: var(--text); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12); }
+.segmented input:focus-visible + span { outline: 2px solid var(--blue); }
