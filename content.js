@@ -38,6 +38,36 @@ function getVideoId(card) {
   return url.searchParams.get("v");
 }
 
+// Ads and sponsored slots are skipped entirely.
+const AD_SELECTORS = [
+  "ytd-ad-slot-renderer",
+  "ytd-in-feed-ad-layout-renderer",
+  "ytd-promoted-video-renderer",
+  "ytd-promoted-sparkles-web-renderer",
+  "ytd-search-pyv-renderer",
+  "ytd-display-ad-renderer",
+  "ytd-video-masthead-ad-v3-renderer",
+  "ytd-companion-slot-renderer",
+  "[class*='ad-badge']",
+  "[class*='badge-style-type-ad']"
+].join(", ");
+
+function isAd(card) {
+  if (card.dataset.skimAd) return card.dataset.skimAd === "1";
+  let ad = Boolean(card.closest(AD_SELECTORS) || card.querySelector(AD_SELECTORS));
+  if (!ad) {
+    // Look for a small label that says exactly "Sponsored" or "Ad".
+    for (const node of card.querySelectorAll("span, div, p, badge-shape")) {
+      if (node.childElementCount === 0 && /^(sponsored|ad)$/i.test(node.textContent.trim())) {
+        ad = true;
+        break;
+      }
+    }
+  }
+  card.dataset.skimAd = ad ? "1" : "0";
+  return ad;
+}
+
 function getSearchQuery() {
   return new URL(location.href).searchParams.get("search_query") || "";
 }
@@ -297,6 +327,7 @@ function pump() {
 // ---------- Badges: a small chip on each thumbnail once its summary is ready ----------
 
 function badgeInfo(result) {
+  if (result.is_advertisement) return { text: "Ad / promo", level: "bad" };
   if (result.match_score !== null && result.match_score !== undefined) {
     const v = result.match_score;
     return { text: `${v}/10 match`, level: v >= 7 ? "good" : v <= 3 ? "bad" : "mid" };
@@ -343,7 +374,7 @@ function observeCards() {
   if (!prefetchEnabled || queued.size >= PREFETCH_LIMIT) return;
   for (const card of document.querySelectorAll(CARD_SELECTORS)) {
     if (queued.size >= PREFETCH_LIMIT) break;
-    if (!isNearViewport(card)) continue;
+    if (!isNearViewport(card) || isAd(card)) continue;
     const videoId = getVideoId(card);
     if (videoId && !queued.has(videoId)) {
       markQueued(card, videoId);
@@ -461,6 +492,9 @@ function renderResult(result) {
   scores.append(scoreRow("Filler", result.filler_score, true));
   nodes.push(scores);
 
+  if (result.is_advertisement) {
+    nodes.push(el("div", "yhb-note yhb-warn", "Looks like an ad or a sales pitch."));
+  }
   if (result.hadTranscript === false) {
     nodes.push(el("div", "yhb-note", "No transcript found, so this is based on the title and description only."));
     if (result.transcriptFailures) nodes.push(el("div", "yhb-note yhb-debug", `Tried ${result.transcriptFailures}`));
@@ -478,6 +512,7 @@ function hidePanel() {
 // ---------- Hover ----------
 
 async function handleHover(card) {
+  if (isAd(card)) return;
   const videoId = getVideoId(card);
   if (!videoId || videoId === activeVideoId) return;
   activeVideoId = videoId;

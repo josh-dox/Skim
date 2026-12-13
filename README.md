@@ -54,6 +54,7 @@ hover (600 ms) → content.js gets the video ID
 | `manifest.json` | Extension config (Manifest V3) |
 | `content.js` | Runs on YouTube: hover detection, transcript fetching, the panel |
 | `background.js` | Service worker: cache, prompt building, retries |
+| `scoring.js` | Turns the AI's answers into strict 0–10 scores (keyword check, clickbait title signals, ad cap) |
 | `ai.js` | Talks to Chrome's Prompt API (`LanguageModel`) with a JSON schema for structured output |
 | `offscreen.html` / `offscreen.js` | Hidden page that runs the model if the service worker can't |
 | `styles.css` | Panel styling |
@@ -75,6 +76,7 @@ hover (600 ms) → content.js gets the video ID
 - [x] v2.2 – redesigned settings page with logo, live download progress, light and dark mode
 - [x] v2.3 – faster: pre-loads summaries for videos on screen, shorter prompts, warm AI session; reads transcripts through YouTube's transcript panel and shows a ✓ when it did
 - [x] v0.4 – thumbnail badges when a summary is ready, 3 videos pre-loaded in parallel, hovered video jumps the queue
+- [x] v0.5 – strict scoring: the AI answers specific questions and fixed rules turn them into scores; ads and sponsored videos are skipped
 - [ ] Design polish across the whole extension: hover panel styling, icons, loading animation, consistent branding
 - [ ] v3 – cache expiry, adjustable hover delay, keyboard toggle
 - [ ] v4 – optional cloud model for computers that can't run on-device AI

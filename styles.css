@@ -77,3 +77,4 @@
 .skim-badge[data-level="pending"] { color: #bbb; }
 .skim-badge[data-level="pending"]::before { background: #888; animation: skim-pulse 1s ease-in-out infinite; }
 @keyframes skim-pulse { 50% { opacity: 0.3; } }
+#yhb-panel .yhb-warn { color: #ff8a8a; }

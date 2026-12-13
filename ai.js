@@ -10,6 +10,7 @@ const MODEL_OPTIONS = {
 const SYSTEM_PROMPT =
   "You help people decide whether a YouTube video is worth watching before they click. " +
   "You read a video's title, description and transcript, then give an honest, specific assessment. " +
+  "You are a strict, skeptical critic: most videos are average, and only a few deserve praise. " +
   "Never invent details that are not in the material you are given.";
 
 function hasBuiltInAI() {
@@ -22,20 +23,24 @@ async function getModelStatus() {
   return LanguageModel.availability(MODEL_OPTIONS);
 }
 
+// Instead of asking a small model for scores out of 10 (it rates almost everything 8-9),
+// ask it specific multiple-choice questions. scoring.js turns the answers into scores.
 function buildSchema(hasQuery) {
-  const score = { type: "integer", minimum: 0, maximum: 10 };
+  const pick = (...options) => ({ type: "string", enum: options });
   const properties = {
     verdict: { type: "string" },
     summary: { type: "string" },
-    clickbait_score: score,
-    filler_score: score
+    is_advertisement: { type: "boolean" },
+    title_overpromises: pick("no", "somewhat", "heavily"),
+    filler: pick("little", "some", "lots"),
+    depth: pick("superficial", "basic", "thorough"),
+    concrete_takeaways: { type: "integer", minimum: 0, maximum: 5 }
   };
-  const required = ["verdict", "summary", "clickbait_score", "filler_score"];
   if (hasQuery) {
-    properties.match_score = score;
-    required.push("match_score");
+    properties.topic_match = pick("exact", "related", "different");
+    properties.answers_search_directly = { type: "boolean" };
   }
-  return { type: "object", properties, required, additionalProperties: false };
+  return { type: "object", properties, required: Object.keys(properties), additionalProperties: false };
 }
 
 // A warm "base" session is kept around and cloned for each prompt.

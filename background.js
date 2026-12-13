@@ -1,9 +1,9 @@
 // background.js — the extension's service worker.
 // Holds the cache and runs the on-device AI, either directly or through an offscreen document.
 
-importScripts("ai.js");
+importScripts("ai.js", "scoring.js");
 
-const CACHE_PREFIX = "skim:v4:";
+const CACHE_PREFIX = "skim:v5:";
 const TRANSCRIPT_BUDGETS = [6000, 3500, 2000]; // characters; shrink and retry if the model's context is full
 const inFlight = new Map(); // avoids duplicate work if you hover the same video twice quickly
 
@@ -28,28 +28,23 @@ ${(data.description || "").slice(0, 800)}
 
 ${source}
 
-Give:
-- verdict: a punchy 3-8 word verdict, e.g. "Solid, practical, gets to the point"
+Answer strictly. When in doubt, choose the less flattering option.
+- verdict: a blunt 3-8 word verdict, e.g. "Solid, practical, gets to the point" or "Mostly hype, little substance"
 - summary: 2 short sentences on what the video actually covers and any concrete takeaways
-${query ? "- match_score: 0-10, how well the video answers the viewer's search\n" : ""}- clickbait_score: 0-10, how much the title overpromises compared with the content (10 = pure bait)
-- filler_score: 0-10, how much of the video is intro, sponsor reads, padding or repetition (10 = mostly filler)`;
+- is_advertisement: true if this is an ad, a sponsored promotion, or mainly sells a product or service
+- title_overpromises: does the title promise more than the content delivers? "no", "somewhat" or "heavily"
+- filler: how much is intros, sponsor reads, padding or repetition? "little", "some" or "lots"
+- depth: "superficial" (vague, generic), "basic" (some useful specifics) or "thorough" (detailed, well explained)
+- concrete_takeaways: how many specific, actionable points the viewer would learn (0-5)
+${query ? `- topic_match: is the video about "${query}"? "exact" only if that is its main subject, "related" if it touches on it, "different" otherwise
+- answers_search_directly: true only if a viewer searching "${query}" would get a direct, usable answer from this video
+` : ""}`;
 }
 
-function parseResult(text) {
+function parseAnswers(text) {
   const match = text.match(/\{[\s\S]*\}/);
   if (!match) throw new Error("The AI didn't return a readable answer.");
-  const obj = JSON.parse(match[0]);
-  const toScore = (v) =>
-    v === null || v === undefined || v === "" || Number.isNaN(Number(v))
-      ? null
-      : Math.max(0, Math.min(10, Math.round(Number(v))));
-  return {
-    verdict: String(obj.verdict || ""),
-    summary: String(obj.summary || ""),
-    match_score: toScore(obj.match_score),
-    clickbait_score: toScore(obj.clickbait_score),
-    filler_score: toScore(obj.filler_score)
-  };
+  return JSON.parse(match[0]);
 }
 
 // ---------- Running the model ----------
@@ -122,7 +117,7 @@ async function summarizeWithRetries(data, query) {
   for (const budget of TRANSCRIPT_BUDGETS) {
     try {
       const text = await runModel(buildPrompt(data, query, budget), Boolean(query));
-      return parseResult(text);
+      return scoreAnswers(parseAnswers(text), data, query);
     } catch (err) {
       lastError = err;
       // Too much text for the small on-device model: try again with less transcript.
