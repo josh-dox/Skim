@@ -57,7 +57,7 @@ hover (600 ms) → content.js gets the video ID
 | `ai.js` | Talks to Chrome's Prompt API (`LanguageModel`) with a JSON schema for structured output |
 | `offscreen.html` / `offscreen.js` | Hidden page that runs the model if the service worker can't |
 | `styles.css` | Panel styling |
-| `options.html` / `options.js` | Settings: model status, one-click setup, clear cache |
+| `options.html` / `options.css` / `options.js` | Settings: model status, one-click setup with progress, clear cache |
 
 ## Known limitations
 
@@ -72,5 +72,7 @@ hover (600 ms) → content.js gets the video ID
 - [x] v1 – hover summary
 - [x] v2 – search-match, clickbait and filler scores
 - [x] v2.1 – free, on-device AI (no API key)
+- [x] v2.2 – redesigned settings page with logo, live download progress, light and dark mode
+- [ ] Design polish across the whole extension: hover panel styling, icons, loading animation, consistent branding
 - [ ] v3 – cache expiry, adjustable hover delay, keyboard toggle
 - [ ] v4 – optional cloud model for computers that can't run on-device AI

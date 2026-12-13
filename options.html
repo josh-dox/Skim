@@ -2,39 +2,69 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Skim — Settings</title>
-  <style>
-    body { font-family: system-ui, sans-serif; max-width: 520px; margin: 40px auto; padding: 0 16px; color: #222; line-height: 1.5; }
-    h1 { font-size: 22px; margin-bottom: 4px; }
-    .tagline { color: #666; margin-top: 0; }
-    .card { border: 1px solid #ddd; border-radius: 10px; padding: 16px; margin-top: 20px; }
-    .status { font-weight: 600; }
-    .ok { color: #2a8a3e; }
-    .warn { color: #b26b00; }
-    .bad { color: #c0392b; }
-    button { margin-top: 12px; padding: 8px 16px; font-size: 14px; cursor: pointer; }
-    button[hidden] { display: none; }
-    progress { width: 100%; margin-top: 10px; }
-    small { color: #666; }
-    #cacheStatus { margin-left: 10px; color: #2a8a3e; }
-  </style>
+  <link rel="icon" href="icons/icon32.png">
+  <link rel="stylesheet" href="options.css">
 </head>
 <body>
-  <h1>Skim</h1>
-  <p class="tagline">See what a video's really about before you click.</p>
+  <main class="page">
+    <header class="hero">
+      <img class="hero-logo" src="icons/icon128.png" alt="" width="64" height="64">
+      <div>
+        <h1>Skim</h1>
+        <p class="tagline">See what a video's really about before you click.</p>
+      </div>
+    </header>
 
-  <div class="card">
-    <div>On-device AI: <span id="status" class="status">Checking…</span></div>
-    <div id="detail"></div>
-    <button id="setup" hidden>Set up on-device AI</button>
-    <progress id="progress" max="100" value="0" hidden></progress>
-    <p><small>Skim uses the AI model built into Chrome. It runs entirely on your computer, so it's free and nothing you watch is sent anywhere.</small></p>
-  </div>
+    <section class="card">
+      <div class="card-head">
+        <h2>On-device AI</h2>
+        <span id="status" class="pill">Checking…</span>
+      </div>
+      <p id="detail" class="detail"></p>
 
-  <div class="card">
-    <button id="clear">Clear saved summaries</button>
-    <span id="cacheStatus"></span>
-  </div>
+      <div id="progressWrap" class="progress" hidden>
+        <div class="progress-track"><div id="progressBar" class="progress-bar"></div></div>
+        <span id="progressText" class="progress-text">0%</span>
+      </div>
+
+      <button id="setup" class="btn btn-primary" hidden>Set up on-device AI</button>
+
+      <ul class="features">
+        <li><span class="dot dot-red"></span><div><strong>Free</strong><span>No API key, account or subscription.</span></div></li>
+        <li><span class="dot dot-blue"></span><div><strong>Private</strong><span>Nothing you watch leaves your computer.</span></div></li>
+        <li><span class="dot dot-teal"></span><div><strong>Built into Chrome</strong><span>Runs on Gemini Nano, on your device.</span></div></li>
+      </ul>
+    </section>
+
+    <section class="card">
+      <h2>How to use it</h2>
+      <ol class="steps">
+        <li>Search for something on YouTube.</li>
+        <li>Rest your cursor on a video for about half a second.</li>
+        <li>Read the verdict, summary and scores, then decide whether to click.</li>
+      </ol>
+      <div class="legend">
+        <span><i class="swatch good"></i>Good</span>
+        <span><i class="swatch mid"></i>So-so</span>
+        <span><i class="swatch bad"></i>Skip it</span>
+      </div>
+    </section>
+
+    <section class="card card-row">
+      <div>
+        <h2>Saved summaries</h2>
+        <p class="detail">Skim remembers summaries so repeat hovers are instant.</p>
+      </div>
+      <div class="row-actions">
+        <button id="clear" class="btn">Clear saved summaries</button>
+        <span id="cacheStatus" class="cache-status"></span>
+      </div>
+    </section>
+
+    <footer class="footer">Skim v<span id="version"></span> · <a href="https://github.com/josh-dox/Skim" target="_blank" rel="noopener">GitHub</a></footer>
+  </main>
 
   <script src="ai.js"></script>
   <script src="options.js"></script>
