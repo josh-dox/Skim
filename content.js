@@ -28,6 +28,7 @@ getSettings().then((settings) => {
   prefetchEnabled = settings.prefetch && settings.prefetchCount > 0;
   PREFETCH_LIMIT = settings.prefetchCount;
   HOVER_DELAY_MS = settings.hoverDelay;
+  panelSide = settings.panelSide;
   showBadges = settings.showBadges;
   if (settings.engine === "gemini") MAX_TRANSCRIPT_CHARS = 20000; // cloud model reads more, still fast
   if (prefetchEnabled) observeCards();
@@ -450,19 +451,43 @@ function ensurePanel() {
   return panel;
 }
 
-function positionPanel(card) {
+let panelAnchor = null; // the card the panel belongs to, so it can be re-placed once its content is in
+let panelSide = "left";
+
+function thumbnailOf(card) {
+  return card.querySelector("ytd-thumbnail, a#thumbnail, yt-thumbnail-view-model, a[href*='/watch'], a[href*='/shorts/']") || card;
+}
+
+// Place the panel beside the video's thumbnail (left by default), always fully on screen.
+function positionPanel(card = panelAnchor) {
+  if (!card || !card.isConnected) return;
+  panelAnchor = card;
   const p = ensurePanel();
-  const rect = card.getBoundingClientRect();
-  const width = 320;
+  const thumb = thumbnailOf(card).getBoundingClientRect();
+  const viewW = document.documentElement.clientWidth; // excludes the scrollbar
+  const viewH = window.innerHeight;
+  const width = p.offsetWidth || 320;
+  const height = p.offsetHeight || 260;
   const gap = 12;
+  const margin = 8;
 
-  let left = rect.right + gap;
-  if (left + width > window.innerWidth - 8) left = rect.left - width - gap;
-  if (left < 8) left = Math.max(8, window.innerWidth - width - 8);
+  const leftSpot = thumb.left - width - gap;
+  const rightSpot = thumb.right + gap;
+  const fitsLeft = leftSpot >= margin;
+  const fitsRight = rightSpot + width <= viewW - margin;
 
-  let top = Math.max(8, rect.top);
-  if (top + 260 > window.innerHeight) top = Math.max(8, window.innerHeight - 268);
+  let left;
+  let top = thumb.top;
+  if (panelSide === "left" ? fitsLeft : !fitsRight && fitsLeft) left = leftSpot;
+  else if (fitsRight) left = rightSpot;
+  else {
+    // No room beside it: sit just below the thumbnail (or above if there's no room below).
+    left = thumb.left;
+    top = thumb.bottom + gap + height <= viewH - margin ? thumb.bottom + gap : thumb.top - height - gap;
+  }
 
+  left = Math.min(Math.max(margin, left), viewW - width - margin);
+  top = Math.min(Math.max(margin, top), viewH - height - margin);
   p.style.left = `${left}px`;
   p.style.top = `${top}px`;
 }
@@ -563,8 +588,12 @@ async function handleHover(card) {
     if (activeVideoId !== videoId) return; // user moved on while we waited
     if (result?.error) return renderError(result.error);
     renderResult(result);
+    positionPanel();
   } catch (err) {
-    if (activeVideoId === videoId) renderError(err.message || "Something went wrong.");
+    if (activeVideoId === videoId) {
+      renderError(err.message || "Something went wrong.");
+      positionPanel();
+    }
   }
 }
 
