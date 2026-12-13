@@ -6,6 +6,7 @@ const SKIM_DEFAULTS = {
   geminiKey: "",
   geminiModel: "",           // blank = default model
   geminiDailyCap: 200,       // max Gemini requests per day, then on-device takes over (0 = no cap)
+  geminiRpm: 15,             // Gemini requests per minute; Skim spaces requests to stay under this
   strictness: "balanced",    // "lenient" | "balanced" | "strict"
   prefetch: true,            // summarize videos on screen before you hover
   prefetchCount: 5,          // how many to load at once

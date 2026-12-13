@@ -99,6 +99,13 @@ function enqueueModel(videoId, priority, task) {
 }
 
 function prioritize(videoId) {
+  const g = geminiLine.findIndex((item) => item.videoId === videoId);
+  if (g >= 0) {
+    const [item] = geminiLine.splice(g, 1);
+    item.priority = true; // a hover may use the reserved allowance
+    geminiLine.unshift(item);
+    pumpGemini();
+  }
   const i = modelQueue.findIndex((item) => item.videoId === videoId);
   if (i > 0) modelQueue.unshift(...modelQueue.splice(i, 1));
 }
@@ -141,11 +148,57 @@ async function geminiUsedToday() {
   return usage[todayKey()]?.gemini || 0;
 }
 
-// After Gemini says "limit reached", leave it alone for a while instead of asking again for every video.
-const GEMINI_COOLDOWN_MS = 10 * 60 * 1000;
+// ---------- Gemini traffic control ----------
+// The free tier allows a limited number of requests per minute. Instead of firing requests in
+// bursts, hitting the limit and falling back to the much slower on-device model, Skim spaces
+// requests out under the limit. Whatever you're hovering goes to the front of the line.
+// If Google still says "slow down", Skim waits as long as Google asks, then tries again.
+
+const GEMINI_PARALLEL = 3;
+const geminiLine = []; // { videoId, task, resolve, reject }
+let geminiActive = 0;
+let geminiStarts = []; // when recent requests started, for the per-minute pace
+let geminiRestUntil = 0; // set when Google says "slow down"
+let geminiTimer = null;
+let geminiRpm = 15;
+
+function scheduleGemini(videoId, priority, task) {
+  return new Promise((resolve, reject) => {
+    const item = { videoId, task, resolve, reject, priority };
+    priority ? geminiLine.unshift(item) : geminiLine.push(item);
+    pumpGemini();
+  });
+}
+
+function pumpGemini() {
+  while (geminiActive < GEMINI_PARALLEL && geminiLine.length) {
+    const now = Date.now();
+    geminiStarts = geminiStarts.filter((t) => now - t < 60000);
+    // Pre-loading may only use part of each minute's allowance; the rest is kept for hovers.
+    const reserve = Math.max(1, Math.round(geminiRpm * 0.25));
+    const allowance = geminiLine[0].priority ? geminiRpm : Math.max(1, geminiRpm - reserve);
+    const paceWait = geminiStarts.length >= allowance ? geminiStarts[geminiStarts.length - allowance] + 60000 - now : 0;
+    const wait = Math.max(paceWait, geminiRestUntil - now);
+    if (wait > 0) {
+      if (!geminiTimer) geminiTimer = setTimeout(() => { geminiTimer = null; pumpGemini(); }, wait + 50);
+      return;
+    }
+    const item = geminiLine.shift();
+    geminiStarts.push(now);
+    geminiActive++;
+    item.task().then(item.resolve, item.reject).finally(() => {
+      geminiActive--;
+      pumpGemini();
+    });
+  }
+}
+
+// When today's Gemini quota is used up, use the on-device model until it resets.
+const GEMINI_DAILY_REST_MS = 60 * 60 * 1000;
 
 async function getEngine() {
-  const { engine, geminiKey, geminiModel, geminiDailyCap } = await getSettings();
+  const { engine, geminiKey, geminiModel, geminiDailyCap, geminiRpm: rpm } = await getSettings();
+  geminiRpm = Math.max(1, rpm || 15);
   if (engine !== "gemini" || !geminiKey) return { name: "nano" };
   const { geminiPausedUntil = 0 } = await chrome.storage.local.get("geminiPausedUntil");
   if (Date.now() < geminiPausedUntil) return { name: "nano", paused: true };
@@ -153,10 +206,22 @@ async function getEngine() {
   return { name: "gemini", key: geminiKey, model: geminiModel };
 }
 
-// Gemini Flash: fast, runs in parallel, no queue. Falls back to the on-device model if it fails.
-async function summarizeWithGemini(engine, data, query) {
-  const text = await promptGemini(buildPrompt(data, query, GEMINI_BUDGET), Boolean(query), engine.key, engine.model);
-  return { answers: parseAnswers(text), engine: "Gemini Flash" };
+// Gemini Flash: paced under the per-minute limit. A "slow down" reply means wait and retry
+// (up to twice); only a used-up daily quota or a real error falls back to the on-device model.
+async function summarizeWithGemini(engine, videoId, priority, data, query) {
+  const prompt = buildPrompt(data, query, GEMINI_BUDGET);
+  for (let attempt = 0; ; attempt++) {
+    try {
+      const text = await scheduleGemini(videoId, priority || attempt > 0, () =>
+        promptGemini(prompt, Boolean(query), engine.key, engine.model)
+      );
+      return { answers: parseAnswers(text), engine: "Gemini Flash" };
+    } catch (err) {
+      if (err.status !== 429 || err.daily || attempt >= 2) throw err;
+      geminiRestUntil = Math.max(geminiRestUntil, Date.now() + err.retryAfterMs);
+      console.info(`[Skim] Gemini asked to slow down; waiting ${Math.round(err.retryAfterMs / 1000)}s`);
+    }
+  }
 }
 
 async function summarizeWithRetries(data, query) {
@@ -196,32 +261,36 @@ async function summarize({ videoId, query = "", data, priority = false }) {
   if (inFlight.has(key)) return inFlight.get(key);
 
   const job = (async () => {
+    const started = Date.now();
     const engine = await getEngine();
     let result;
     if (engine.name === "gemini") {
       try {
-        result = await summarizeWithGemini(engine, data, query);
+        result = await summarizeWithGemini(engine, videoId, priority, data, query);
         bumpUsage("gemini");
       } catch (err) {
-        if (err.status === 429) await chrome.storage.local.set({ geminiPausedUntil: Date.now() + GEMINI_COOLDOWN_MS });
+        const daily = err.status === 429 && err.daily;
+        if (daily) await chrome.storage.local.set({ geminiPausedUntil: Date.now() + GEMINI_DAILY_REST_MS });
         console.warn("[Skim] Gemini failed, using on-device AI:", err.message);
-        const backup = await onDeviceBackup(videoId, priority, data, query, err.status === 429
-          ? "Gemini's free limit is reached for now, and on-device AI isn't available on this computer. Skim will try Gemini again in a few minutes."
-          : `${err.message} On-device AI isn't available here as a backup.`);
+        const backup = await onDeviceBackup(videoId, priority, data, query, daily
+          ? "Today's free Gemini quota is used up, and on-device AI isn't available on this computer. Skim will try Gemini again in an hour."
+          : err.status === 429
+            ? "Gemini is busy (free per-minute limit), and on-device AI isn't available on this computer. Hover again in a moment."
+            : `${err.message} On-device AI isn't available here as a backup.`);
         bumpUsage("nano");
-        result = { ...backup, engine: "On-device (Gemini unavailable)" };
+        result = { ...backup, engine: daily ? "On-device · Gemini quota used up today" : "On-device · Gemini unavailable" };
       }
     } else {
       result = engine.capped || engine.paused
         ? await onDeviceBackup(videoId, priority, data, query, engine.capped
           ? "You've reached today's Gemini cap, and on-device AI isn't available on this computer. Raise the cap in Skim's settings, or try again tomorrow."
-          : "Gemini's free limit is reached for now, and on-device AI isn't available on this computer. Skim will try Gemini again in a few minutes.")
+          : "Today's free Gemini quota is used up, and on-device AI isn't available on this computer. Skim will try Gemini again in an hour.")
         : await enqueueModel(videoId, priority, () => summarizeWithRetries(data, query));
-      if (engine.capped) result.engine = "On-device (daily Gemini cap reached)";
-      if (engine.paused) result.engine = "On-device (Gemini limit, retrying soon)";
+      if (engine.capped) result.engine = "On-device · your daily Gemini cap reached";
+      if (engine.paused) result.engine = "On-device · Gemini quota used up today";
       bumpUsage("nano");
     }
-    const stored = { ...result, meta: buildMeta(data, query), hadTranscript: Boolean(data.transcript), transcriptWords: data.transcriptWords || 0, transcriptSource: data.transcriptSource || null, transcriptFailures: data.transcriptFailures || "", savedAt: Date.now() };
+    const stored = { ...result, elapsedMs: Date.now() - started, meta: buildMeta(data, query), hadTranscript: Boolean(data.transcript), transcriptWords: data.transcriptWords || 0, transcriptSource: data.transcriptSource || null, transcriptFailures: data.transcriptFailures || "", savedAt: Date.now() };
     await chrome.storage.local.set({ [key]: stored });
     if (++writesSincePrune >= 25) {
       writesSincePrune = 0;

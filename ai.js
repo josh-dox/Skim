@@ -105,7 +105,9 @@ async function promptGemini(prompt, hasQuery, apiKey, model) {
     generationConfig: {
       temperature: 0.2,
       responseMimeType: "application/json",
-      responseJsonSchema: buildSchema(hasQuery)
+      responseJsonSchema: buildSchema(hasQuery),
+      // These questions don't need deep reasoning; less "thinking" means a much faster answer.
+      thinkingConfig: { thinkingLevel: /lite/i.test(model || DEFAULT_GEMINI_MODEL) ? "minimal" : "low" }
     }
   };
   let res = await fetch(url, {
@@ -114,8 +116,9 @@ async function promptGemini(prompt, hasQuery, apiKey, model) {
     body: JSON.stringify(body)
   });
   if (res.status === 400) {
-    // Older API versions don't know responseJsonSchema; JSON mode plus the prompt's instructions still works.
+    // Older models don't know responseJsonSchema or thinking levels; JSON mode plus the prompt still works.
     delete body.generationConfig.responseJsonSchema;
+    delete body.generationConfig.thinkingConfig;
     res = await fetch(url, {
       method: "POST",
       headers: { "content-type": "application/json", "x-goog-api-key": apiKey },
@@ -123,12 +126,20 @@ async function promptGemini(prompt, hasQuery, apiKey, model) {
     });
   }
   if (!res.ok) {
+    const detail = await res.text().catch(() => "");
     const err = new Error(
-      res.status === 429 ? "Gemini free-tier limit reached for now."
+      res.status === 429 ? "Gemini's free limit was reached."
       : res.status === 403 || res.status === 401 ? "Gemini rejected the API key."
       : `Gemini error ${res.status}`
     );
     err.status = res.status;
+    if (res.status === 429) {
+      // Google says how long to wait, in a Retry-After header or a "retryDelay": "23s" field.
+      const header = Number(res.headers.get("retry-after"));
+      const field = detail.match(/"retryDelay"\s*:\s*"(\d+(?:\.\d+)?)s"/);
+      err.retryAfterMs = Math.min(120000, 1000 * (header || (field ? Number(field[1]) : 20)));
+      err.daily = /per ?day|PerDay|RPD|daily/i.test(detail); // today's quota is used up, not just this minute's
+    }
     throw err;
   }
   const data = await res.json();

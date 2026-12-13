@@ -502,7 +502,7 @@ const visibility = new IntersectionObserver(
     }
     scheduleFill();
   },
-  { rootMargin: "250px 0px" }
+  { rootMargin: "250px 0px 900px 0px" } // about a screen below, so the next rows are ready before you reach them
 );
 
 // Only look at cards Skim hasn't seen before, so the work doesn't grow with the page.
@@ -747,6 +747,9 @@ function renderResult(result) {
     if (showDiagnostics && result.transcriptFailures) nodes.push(el("div", "yhb-note yhb-debug", `Tried ${result.transcriptFailures}`));
   } else if (result.transcriptWords) {
     nodes.push(el("div", "yhb-note yhb-ok", `✓ Read the transcript (${result.transcriptWords.toLocaleString()} words, via ${result.transcriptSource})`));
+  }
+  if (showDiagnostics) {
+    nodes.push(el("div", "yhb-note yhb-debug", result.cached ? "Remembered: shown instantly" : `Read in ${((result.elapsedMs || 0) / 1000).toFixed(1)}s`));
   }
   ensurePanel().replaceChildren(...nodes);
 }

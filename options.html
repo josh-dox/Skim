@@ -88,8 +88,12 @@
             <label class="field-label" for="geminiDailyCap">Daily cap</label>
             <input id="geminiDailyCap" class="field" type="number" min="0" step="10" data-setting="geminiDailyCap">
           </div>
+          <div>
+            <label class="field-label" for="geminiRpm">Per minute</label>
+            <input id="geminiRpm" class="field" type="number" min="1" max="1000" step="1" data-setting="geminiRpm">
+          </div>
         </div>
-        <p class="hint">After the cap, Skim switches to on-device for the rest of the day. Use 0 for no cap.</p>
+        <p class="hint">Daily cap: after it, Skim uses on-device for the rest of the day (0 = no cap). Per minute: Skim spaces requests to stay under your plan's limit; raise it if your key allows more.</p>
       </div>
 
       <div class="subsection">

@@ -5,7 +5,7 @@
 <h3 align="center">See what a YouTube video is really about — before you click.</h3>
 
 <p align="center">
-  <img alt="Version" src="https://img.shields.io/badge/version-0.11.0-e50b0b?style=flat-square">
+  <img alt="Version" src="https://img.shields.io/badge/version-0.12.0-e50b0b?style=flat-square">
   <img alt="Chrome" src="https://img.shields.io/badge/Chrome-138%2B-e50b0b?style=flat-square&logo=googlechrome&logoColor=white">
   <img alt="Manifest V3" src="https://img.shields.io/badge/Manifest-V3-444?style=flat-square">
   <img alt="Free" src="https://img.shields.io/badge/cost-free-1f9d55?style=flat-square">
@@ -45,6 +45,7 @@ Skim is a Chrome extension that reads a video's transcript and tells you, in a g
 |---|---|---|
 | **AI engine** | On-device (Gemini Nano, private, slower) or Gemini Flash (free key, fast) | On-device |
 | **Daily cap** | Max Gemini requests per day, then Skim switches to on-device | 200 |
+| **Per minute** | Skim spaces Gemini requests to stay under your plan's per-minute limit, keeping some for hovers | 15 |
 | **Strictness** | Lenient, Balanced or Strict scoring | Balanced |
 | **Pre-loading** | On/off, how many videos at once, and whether to keep going as you scroll (max 40 per page) | On, 5, on |
 | **Hover delay** | How long to rest on a video before the panel opens | 350 ms |
