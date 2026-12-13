@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Welcome to Skim</title>
+  <link rel="icon" href="icons/icon32.png">
+  <link rel="stylesheet" href="options.css">
+  <style>
+    .page { max-width: 760px; }
+    .step-num { flex-shrink: 0; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; font-weight: 800; color: #fff; background: var(--accent); }
+    .try { display: inline-block; margin-top: 12px; text-decoration: none; }
+    .done { color: var(--good); font-weight: 600; font-size: 14px; }
+  </style>
+</head>
+<body>
+  <div class="backdrop" aria-hidden="true"></div>
+  <main class="page">
+    <header class="hero">
+      <div class="hero-brand">
+        <div class="hero-logo"><img src="icons/icon128.png" alt="" width="52" height="52"></div>
+        <div>
+          <h1>Welcome to Skim</h1>
+          <p>Three quick steps and you're ready.</p>
+        </div>
+      </div>
+    </header>
+
+    <section class="card">
+      <div class="card-head">
+        <span class="step-num">1</span>
+        <div><h2>Choose how Skim reads videos</h2><p class="sub">You can change this any time from Skim's toolbar icon.</p></div>
+      </div>
+      <div class="choices">
+        <label class="choice">
+          <input type="radio" name="engine" value="nano" data-setting="engine">
+          <span class="choice-body">
+            <strong>On-device <em class="tag">Private</em></strong>
+            <span>Uses the AI built into Chrome. Free and offline, but slower, and needs a capable computer.</span>
+          </span>
+        </label>
+        <label class="choice">
+          <input type="radio" name="engine" value="gemini" data-setting="engine">
+          <span class="choice-body">
+            <strong>Gemini Flash <em class="tag tag-blue">Fast</em></strong>
+            <span>Google's cloud AI with a free key. Much quicker and sharper. Video text is sent to Google.</span>
+          </span>
+        </label>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <span class="step-num">2</span>
+        <div><h2 id="step2Title">Set it up</h2><p class="sub" id="step2Sub"></p></div>
+      </div>
+
+      <div id="nanoSetup">
+        <p class="hint" id="nanoStatus">Checking whether this computer can run Chrome's built-in AI…</p>
+        <button id="nanoButton" class="btn btn-primary" hidden>Download Chrome's AI model</button>
+        <div id="progressWrap" class="progress" hidden>
+          <div class="track"><div id="progressBar" class="bar"></div></div>
+          <span id="progressText" class="progress-text">0%</span>
+        </div>
+      </div>
+
+      <div id="geminiSetup" hidden>
+        <ol class="hint" style="padding-left: 18px; line-height: 1.8;">
+          <li>Open <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a> and sign in with Google.</li>
+          <li>Click <strong>Create API key</strong> (the default project is fine) and copy it.</li>
+          <li>Paste it below. It stays on this computer.</li>
+        </ol>
+        <div class="input-group" style="margin-top: 10px;">
+          <input id="geminiKey" class="field" type="password" placeholder="Paste your Gemini API key" autocomplete="off" data-setting="geminiKey">
+          <button id="testGemini" class="btn">Test</button>
+        </div>
+        <p class="hint" id="keyStatus"></p>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <span class="step-num">3</span>
+        <div><h2>Try it</h2><p class="sub">Search for something, then rest your cursor on a video.</p></div>
+      </div>
+      <p class="hint">Score chips appear on thumbnails as Skim reads them. Hover for the verdict, summary and an <strong>Answer at</strong> button that jumps to the right moment.</p>
+      <a class="btn btn-primary try" href="https://www.youtube.com/results?search_query=how+to+study+for+exams" target="_blank" rel="noopener">Try a search on YouTube →</a>
+    </section>
+
+    <footer class="footer">Tip: pin Skim from the puzzle-piece icon in Chrome's toolbar so its quick controls are one click away.</footer>
+  </main>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <script src="settings.js"></script>
+  <script src="ai.js"></script>
+  <script src="welcome.js"></script>
+</body>
+</html>

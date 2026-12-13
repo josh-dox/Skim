@@ -14,6 +14,7 @@ const SKIM_DEFAULTS = {
   hoverDelay: 350,           // ms to rest on a video before its panel opens
   panelSide: "left",         // which side of the thumbnail the panel prefers: "left" or "right"
   showBadges: true,          // score chips on thumbnails
+  dimPoor: false,            // fade poor matches and ads on the page
   cacheDays: 7,              // how long to remember summaries (0 = forever)
   showDiagnostics: false     // show why a transcript couldn't be read, in the panel
 };

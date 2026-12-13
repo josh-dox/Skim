@@ -3,7 +3,7 @@
 
 importScripts("settings.js", "ai.js", "scoring.js");
 
-const CACHE_PREFIX = "skim:v7:";
+const CACHE_PREFIX = "skim:v8:";
 const TRANSCRIPT_BUDGETS = [6000, 3500, 2000]; // on-device model
 const GEMINI_BUDGET = 20000; // cloud model has room for much more // characters; shrink and retry if the model's context is full
 const inFlight = new Map(); // avoids duplicate work if you hover the same video twice quickly
@@ -26,12 +26,14 @@ CHANNEL: ${data.channel}
 LENGTH: about ${minutes} minutes
 DESCRIPTION:
 ${(data.description || "").slice(0, 800)}
+${data.chapters ? `\nCHAPTERS (set by the creator; prefer these times for answer_at and intro_ends_at):\n${data.chapters}\n` : ""}
 
 ${source}
 
 Answer strictly. When in doubt, choose the less flattering option.
 - verdict: a blunt 3-8 word verdict, e.g. "Solid, practical, gets to the point" or "Mostly hype, little substance"
 - summary: 2 short sentences on what the video actually covers and any concrete takeaways
+- reason: one short sentence (max 15 words) explaining the judgement, naming what the video does or doesn't cover${query ? ` compared with "${query}"` : ""}
 - promotion: "none" if nothing is being sold; "sponsor_segment" if it has a sponsor read but is otherwise a real video; "self_promo" if the creator plugs their own course, product or channel but still delivers real content; "advertisement" ONLY if the whole video exists to sell something (a commercial, product ad or sales pitch with little value on its own)
 - promo_note: if promotion is not "none", up to 8 words naming what is promoted (e.g. "Sponsor read for a VPN"); otherwise ""
 - title_overpromises: does the title promise more than the content delivers? "no", "somewhat" or "heavily"
@@ -318,6 +320,19 @@ async function onDeviceBackup(videoId, priority, data, query, messageIfUnavailab
   }
 }
 
+// ---------- Feedback (👍 / 👎) ----------
+
+let feedbackChain = Promise.resolve();
+function saveFeedback(entry) {
+  feedbackChain = feedbackChain.then(async () => {
+    const { feedback = [] } = await chrome.storage.local.get("feedback");
+    const i = feedback.findIndex((f) => f.videoId === entry.videoId && f.query === entry.query);
+    if (i >= 0) feedback[i] = entry; // changing your mind replaces the old vote
+    else feedback.push(entry);
+    await chrome.storage.local.set({ feedback: feedback.slice(-1000) });
+  }).catch(() => {});
+}
+
 // ---------- Housekeeping: delete expired or outdated summaries ----------
 
 async function pruneCache() {
@@ -335,12 +350,17 @@ async function pruneCache() {
 
 let writesSincePrune = 0;
 chrome.runtime.onStartup.addListener(() => pruneCache());
-chrome.runtime.onInstalled.addListener(() => {
+chrome.runtime.onInstalled.addListener((details) => {
+  if (details.reason === "install") chrome.tabs.create({ url: "welcome.html" }); // first-run setup
   pruneCache();
   getSettings(); // moves an old synced API key to local storage
 });
 
 chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
+  if (message?.type === "feedback") {
+    saveFeedback(message.entry);
+    return;
+  }
   if (message?.type === "prioritize") {
     prioritize(message.videoId);
     return;

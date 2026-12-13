@@ -5,10 +5,11 @@
 <h3 align="center">See what a YouTube video is really about — before you click.</h3>
 
 <p align="center">
-  <img alt="Version" src="https://img.shields.io/badge/version-0.12.0-e50b0b?style=flat-square">
+  <img alt="Version" src="https://img.shields.io/badge/version-0.13.0-e50b0b?style=flat-square">
   <img alt="Chrome" src="https://img.shields.io/badge/Chrome-138%2B-e50b0b?style=flat-square&logo=googlechrome&logoColor=white">
   <img alt="Manifest V3" src="https://img.shields.io/badge/Manifest-V3-444?style=flat-square">
   <img alt="Free" src="https://img.shields.io/badge/cost-free-1f9d55?style=flat-square">
+  <a href="https://github.com/josh-dox/Skim/actions/workflows/tests.yml"><img alt="Tests" src="https://github.com/josh-dox/Skim/actions/workflows/tests.yml/badge.svg"></a>
 </p>
 
 <p align="center">
@@ -24,8 +25,10 @@ Skim is a Chrome extension that reads a video's transcript and tells you, in a g
 | | |
 |---|---|
 | **Hover summaries** | A verdict and two-sentence summary of what the video actually covers. |
-| **Jump to the good part** | "Answer at 3:42" and "Skip intro" buttons open the video right where it matters. |
-| **Honest scores** | *Matches your search*, *Clickbait* and *Filler*, each out of 10. |
+| **Jump to the good part** | "Answer at 3:42" and "Skip intro" buttons open the video right where it matters, using the creator's chapters when there are any. |
+| **Dim poor matches** | Optionally fades weak videos and ads so the good ones stand out. |
+| **Rate it** | 👍 / 👎 on each summary builds your own accuracy record, which you can export. |
+| **Honest scores** | *Matches your search*, *Clickbait* and *Filler*, each out of 10, with a one-line reason. |
 | **Score chips** | Every video on the page gets a coloured chip on its thumbnail, so you can scan results without hovering. |
 | **Reads the transcript** | Judges what's actually said, not just the title. The panel tells you when it read the transcript. |
 | **Ad-aware** | Skips ads entirely, and tells a sponsor read or a course plug apart from a real sales pitch. |
@@ -101,6 +104,20 @@ Small AI models rate almost everything 8 or 9 when asked for a number, so Skim n
 | `options.html/css/js` | The full settings page |
 | `styles.css` | The hover panel and chips |
 
+## 🧪 Tests
+
+Every push runs two test suites on GitHub Actions:
+
+- **Scoring unit tests** (`tests/scoring.test.mjs`): the rules that turn the AI's answers into scores, ad caps, strictness and jump-to times.
+- **Extension tests** (`tests/test_extension.py`): the real, unpacked extension running in real Chrome against stand-in YouTube and Gemini pages. They cover chips, ad skipping, the panel, chapters, the light video request, ratings, instant settings changes, key storage, and pre-loading while scrolling.
+
+Run them locally:
+
+```
+node --test tests/*.test.mjs
+pip install pytest playwright && pytest tests
+```
+
 ## 🔒 Privacy
 
 - **On-device mode:** everything stays on your computer. Nothing is sent anywhere.
@@ -119,6 +136,8 @@ Full details are in [PRIVACY.md](PRIVACY.md).
 - [x] Strict, rule-based scoring with ad detection and adjustable strictness
 - [x] Usage dashboard, daily cap and full settings page
 - [x] Jump to the moment a video answers your search
+- [x] Paced Gemini requests, reasons, chapters, ratings, welcome page, automated tests
+- [ ] Measure accuracy against a labelled test set
 - [ ] Publish to the Chrome Web Store
 - [ ] Keyboard shortcut to toggle Skim
 - [ ] Summaries on the watch page's sidebar recommendations

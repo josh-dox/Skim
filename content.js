@@ -25,6 +25,7 @@ let prefetchEnabled = true;
 let showBadges = true;
 let showDiagnostics = false;
 let prefetchOnScroll = true;
+let dimPoor = false;
 
 let skimEnabled = true;
 let appliedSettings = null;
@@ -38,6 +39,7 @@ function applySettings(settings) {
   showDiagnostics = settings.showDiagnostics;
   prefetchOnScroll = settings.prefetchOnScroll;
   showBadges = settings.showBadges;
+  dimPoor = settings.enabled && settings.dimPoor;
   MAX_TRANSCRIPT_CHARS = settings.engine === "gemini" ? 20000 : 6000; // cloud model reads more, still fast
   appliedSettings = settings;
 }
@@ -50,7 +52,7 @@ getSettings().then((settings) => {
 // Changes from the toolbar pop-up or settings page apply to this page straight away.
 // Settings that change what a chip says (strictness, engine, on/off, chips) redraw the page's chips;
 // remembered summaries are simply re-scored, so this doesn't cost extra AI requests.
-const REDRAW_ON = ["enabled", "strictness", "engine", "showBadges"];
+const REDRAW_ON = ["enabled", "strictness", "engine", "showBadges", "dimPoor"];
 chrome.storage.onChanged.addListener(async (changes, area) => {
   if (!extensionAlive()) return;
   if (area !== "sync" && !(area === "local" && changes.geminiKey)) return;
@@ -355,6 +357,7 @@ async function fetchVideoData(videoId) {
 
   return {
     title: details.title || "",
+    chapters: chaptersFrom(details.shortDescription || ""),
     channel: details.author || "",
     lengthSeconds: Number(details.lengthSeconds || 0),
     description: (details.shortDescription || "").slice(0, 1500),
@@ -364,6 +367,17 @@ async function fetchVideoData(videoId) {
     transcriptFailures: failures.join("; "),
     usedWatchPage: Boolean(watchPage)
   };
+}
+
+// Creators often list chapters in the description ("3:42 Active recall"). They're more precise
+// than the AI's guess, so they're passed along for "Answer at" and "Skip intro".
+function chaptersFrom(description) {
+  const lines = description
+    .split("\n")
+    .map((line) => line.trim().match(/^(?:[-•▶]\s*)?\(?((?:\d{1,2}:)?\d{1,2}:\d{2})\)?\s*[-–—:|]?\s*(.{2,80})$/))
+    .filter(Boolean)
+    .map((m) => `${m[1]} ${m[2].trim()}`);
+  return lines.length >= 2 ? lines.slice(0, 40).join("\n") : ""; // a single timestamp isn't a chapter list
 }
 
 // ---------- Getting a summary (shared by hover and pre-loading) ----------
@@ -472,7 +486,10 @@ function fill() {
   for (const { card } of cards) {
     if (queue.length + workers >= PREFETCH_LIMIT) break; // a few at a time
     if (startedOnPage + queue.length >= pageCap) break;
-    if (isAd(card)) continue;
+    if (isAd(card)) {
+      card.classList.toggle("skim-dim", dimPoor); // ads fade too when dimming is on
+      continue;
+    }
     const videoId = getVideoId(card);
     if (!videoId || queued.has(videoId)) continue;
     markQueued(card, videoId);
@@ -547,6 +564,7 @@ function resetPage(delay = 0) {
   startedOnPage = 0;
   hidePanel();
   document.querySelectorAll(".skim-badge").forEach((b) => b.remove());
+  document.querySelectorAll(".skim-dim").forEach((c) => c.classList.remove("skim-dim"));
   setTimeout(observeCards, delay);
 }
 
@@ -565,6 +583,8 @@ function badgeInfo(result) {
 }
 
 function applyBadge(card, videoId, info) {
+  // "Dim poor matches": fade weak videos and ads so the good ones stand out.
+  card.classList.toggle("skim-dim", dimPoor && info.level === "bad");
   if (!showBadges) return;
   const host = badgeHost(card);
   let badge = host.querySelector(":scope > .skim-badge");
@@ -720,6 +740,37 @@ function momentLinks(moments, videoId) {
   return box.childElementCount ? box : null;
 }
 
+// 👍 / 👎: saved on this computer. They build a personal test set for checking Skim's accuracy.
+function feedbackRow(result) {
+  const videoId = activeVideoId;
+  const query = getSearchQuery();
+  const row = el("div", "yhb-feedback");
+  row.append(el("span", "", "Was this right?"));
+  for (const [vote, icon, label] of [["up", "👍", "Yes, this was right"], ["down", "👎", "No, this was wrong"]]) {
+    const button = el("button", "yhb-vote", icon);
+    button.type = "button";
+    button.title = label;
+    button.setAttribute("aria-label", label);
+    button.addEventListener("click", () => {
+      try {
+        chrome.runtime.sendMessage({
+          type: "feedback",
+          entry: {
+            videoId, query, vote, at: Date.now(),
+            match: result.match_score, clickbait: result.clickbait_score, filler: result.filler_score,
+            promotion: result.promotion, verdict: result.verdict, engine: result.engine
+          }
+        }).catch(() => {});
+      } catch {
+        // stale tab
+      }
+      row.replaceChildren(el("span", "yhb-thanks", vote === "up" ? "Thanks! Noted." : "Thanks. Noted for tuning."));
+    });
+    row.append(button);
+  }
+  return row;
+}
+
 function renderResult(result) {
   const nodes = [panelHeader(result.engine || "")];
   if (result.verdict) nodes.push(el("div", "yhb-verdict", result.verdict));
@@ -734,6 +785,7 @@ function renderResult(result) {
   scores.append(scoreRow("Clickbait", result.clickbait_score, true));
   scores.append(scoreRow("Filler", result.filler_score, true));
   nodes.push(scores);
+  if (result.reason) nodes.push(el("p", "yhb-reason", result.reason));
 
   if (result.is_advertisement) {
     nodes.push(el("div", "yhb-note yhb-warn", `Looks like an ad or sales pitch${result.promo_note ? `: ${result.promo_note}` : "."}`));
@@ -748,6 +800,7 @@ function renderResult(result) {
   } else if (result.transcriptWords) {
     nodes.push(el("div", "yhb-note yhb-ok", `✓ Read the transcript (${result.transcriptWords.toLocaleString()} words, via ${result.transcriptSource})`));
   }
+  nodes.push(feedbackRow(result));
   if (showDiagnostics) {
     nodes.push(el("div", "yhb-note yhb-debug", result.cached ? "Remembered: shown instantly" : `Read in ${((result.elapsedMs || 0) / 1000).toFixed(1)}s`));
   }

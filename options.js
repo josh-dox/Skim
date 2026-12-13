@@ -137,6 +137,7 @@ chrome.storage.onChanged.addListener((changes, area) => {
   if (area !== "local") return;
   if (changes.usage) renderUsage();
   countCache();
+  countFeedback();
 });
 
 // ---------- Gemini key test ----------
@@ -232,6 +233,31 @@ $("clear").addEventListener("click", async () => {
   await chrome.storage.local.remove(keys);
   toast(keys.length === 1 ? "Cleared 1 summary" : `Cleared ${keys.length} summaries`);
   countCache();
+  countFeedback();
+});
+
+// ---------- Feedback ratings ----------
+async function countFeedback() {
+  const { feedback = [] } = await chrome.storage.local.get("feedback");
+  const up = feedback.filter((f) => f.vote === "up").length;
+  $("feedbackCount").textContent = feedback.length
+    ? `${feedback.length} rated: ${up} right, ${feedback.length - up} wrong (${Math.round((up / feedback.length) * 100)}% agreement).`
+    : "None yet. Rate summaries in the panel on YouTube.";
+  $("exportFeedback").disabled = !feedback.length;
+}
+
+$("exportFeedback").addEventListener("click", async () => {
+  const { feedback = [] } = await chrome.storage.local.get("feedback");
+  const blob = new Blob([JSON.stringify(feedback, null, 2)], { type: "application/json" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `skim-ratings-${new Date().toLocaleDateString("en-CA")}.json`;
+  a.click();
+  URL.revokeObjectURL(a.href);
+});
+
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area === "local" && changes.feedback) countFeedback();
 });
 
 // ---------- Start ----------
@@ -240,6 +266,7 @@ getSettings().then((loaded) => {
   fillControls();
   updateDerived();
   countCache();
+  countFeedback();
 });
 
 refreshModel().then((status) => {

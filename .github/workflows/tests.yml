@@ -1,0 +1,26 @@
+name: Tests
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Scoring unit tests
+        run: node --test tests/*.test.mjs
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install test tools
+        run: pip install pytest playwright
+
+      - name: Extension tests (real Chrome, stand-in YouTube and Gemini)
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+        run: pytest tests -v

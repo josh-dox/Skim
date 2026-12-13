@@ -99,6 +99,7 @@ function scoreAnswers(answers, meta, query, strictness = "balanced") {
   const out = {
     verdict: String(answers.verdict || ""),
     summary: String(answers.summary || ""),
+    reason: String(answers.reason || "").slice(0, 160),
     promotion,
     promo_note: promotion === "none" ? "" : String(answers.promo_note || ""),
     is_advertisement: promotion === "advertisement",

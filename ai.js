@@ -30,6 +30,7 @@ function buildSchema(hasQuery) {
   const properties = {
     verdict: { type: "string" },
     summary: { type: "string" },
+    reason: { type: "string" },
     promotion: pick("none", "sponsor_segment", "self_promo", "advertisement"),
     promo_note: { type: "string" },
     title_overpromises: pick("no", "somewhat", "heavily"),

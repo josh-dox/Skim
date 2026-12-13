@@ -109,3 +109,13 @@
 @media (prefers-reduced-motion: reduce) {
   .skim-badge[data-level="pending"]::before, #yhb-panel .yhb-spinner { animation: none; }
 }
+
+#yhb-panel .yhb-reason { margin: 8px 0 0; font-size: 12px; line-height: 1.4; color: #c9c9c9; font-style: italic; }
+#yhb-panel .yhb-feedback { display: flex; align-items: center; gap: 6px; margin-top: 10px; padding-top: 8px; border-top: 1px solid #333; font-size: 11.5px; color: #999; }
+#yhb-panel .yhb-feedback > span:first-child { margin-right: auto; }
+#yhb-panel .yhb-vote { all: unset; cursor: pointer; font-size: 14px; padding: 2px 7px; border-radius: 6px; border: 1px solid #3a3a3a; line-height: 20px; }
+#yhb-panel .yhb-vote:hover { background: #2c2c2c; border-color: #555; }
+#yhb-panel .yhb-vote:focus-visible { outline: 2px solid #f50c0c; }
+#yhb-panel .yhb-thanks { color: #5bd17a; }
+.skim-dim { opacity: 0.35; transition: opacity 0.2s; }
+.skim-dim:hover { opacity: 1; }
