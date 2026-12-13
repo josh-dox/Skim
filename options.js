@@ -59,8 +59,8 @@ function paintRange(input) {
     $("prefetchCountOut").textContent = input.value;
     $("prefetchHint").textContent =
       settings.engine === "gemini"
-        ? `Up to ${input.value} Gemini requests per page of results, even for videos you don't hover.`
-        : `Up to ${input.value} on-device runs per page. Lower is gentler on your computer.`;
+        ? `Skim reads ${input.value} on-screen videos at a time. Each uses one Gemini request, even if you don't hover it.`
+        : `Skim reads ${input.value} on-screen videos at a time. Lower is gentler on your computer.`;
   }
   if (input.id === "hoverDelay") $("hoverDelayOut").textContent = `${input.value} ms`;
 }

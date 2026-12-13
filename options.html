@@ -131,9 +131,13 @@
         <label class="switch"><input type="checkbox" data-setting="prefetch"><span></span></label>
       </div>
       <div class="slider-row" id="prefetchRow">
-        <div class="slider-head"><span>Videos to pre-load per page</span><output id="prefetchCountOut">5</output></div>
+        <div class="slider-head"><span>Videos to pre-load at once</span><output id="prefetchCountOut">5</output></div>
         <input type="range" min="1" max="15" step="1" data-setting="prefetchCount" id="prefetchCount">
         <p class="hint" id="prefetchHint"></p>
+      </div>
+      <div class="toggle-row">
+        <div><strong>Keep going as I scroll</strong><span>Pre-load new videos as they come on screen, up to 40 per page.</span></div>
+        <label class="switch"><input type="checkbox" data-setting="prefetchOnScroll"><span></span></label>
       </div>
     </section>
 

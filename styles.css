@@ -87,3 +87,25 @@
 .skim-badge[data-level="pending"]::before { background: #888; animation: skim-pulse 1s ease-in-out infinite; }
 @keyframes skim-pulse { 50% { opacity: 0.3; } }
 #yhb-panel .yhb-warn { color: #ff8a8a; }
+
+#yhb-panel .yhb-moments { display: flex; flex-direction: column; gap: 6px; margin: 0 0 10px; }
+#yhb-panel .yhb-moment {
+  display: grid;
+  grid-template-columns: 18px 1fr;
+  align-items: center;
+  column-gap: 6px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  background: rgba(245, 12, 12, 0.12);
+  border: 1px solid rgba(245, 12, 12, 0.35);
+  color: #fff;
+  text-decoration: none;
+  transition: background 0.15s;
+}
+#yhb-panel .yhb-moment:hover { background: rgba(245, 12, 12, 0.22); }
+#yhb-panel .yhb-moment-icon { color: #ff5a4f; font-size: 11px; text-align: center; }
+#yhb-panel .yhb-moment-text { font-weight: 600; font-size: 12.5px; }
+#yhb-panel .yhb-moment-detail { grid-column: 2; font-size: 11.5px; color: #bbb; }
+@media (prefers-reduced-motion: reduce) {
+  .skim-badge[data-level="pending"]::before, #yhb-panel .yhb-spinner { animation: none; }
+}

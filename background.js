@@ -3,7 +3,7 @@
 
 importScripts("settings.js", "ai.js", "scoring.js");
 
-const CACHE_PREFIX = "skim:v6:";
+const CACHE_PREFIX = "skim:v7:";
 const TRANSCRIPT_BUDGETS = [6000, 3500, 2000]; // on-device model
 const GEMINI_BUDGET = 20000; // cloud model has room for much more // characters; shrink and retry if the model's context is full
 const inFlight = new Map(); // avoids duplicate work if you hover the same video twice quickly
@@ -16,7 +16,7 @@ function buildPrompt(data, query, maxTranscriptChars) {
   const minutes = Math.round((data.lengthSeconds || 0) / 60);
   const transcript = (data.transcript || "").slice(0, maxTranscriptChars);
   const source = transcript
-    ? `TRANSCRIPT (may be cut short):\n${transcript}`
+    ? `TRANSCRIPT (may be cut short; [m:ss] markers show when each part is spoken):\n${transcript}`
     : "NO TRANSCRIPT AVAILABLE. Judge from the title and description only, and be cautious.";
 
   return `${query ? `The viewer searched for: "${query}"` : "The viewer did not search for anything specific."}
@@ -38,7 +38,10 @@ Answer strictly. When in doubt, choose the less flattering option.
 - filler: how much is intros, sponsor reads, padding or repetition? "little", "some" or "lots"
 - depth: "superficial" (vague, generic), "basic" (some useful specifics) or "thorough" (detailed, well explained)
 - concrete_takeaways: how many specific, actionable points the viewer would learn (0-5)
-${query ? `- topic_match: is the video about "${query}"? "exact" only if that is its main subject, "related" if it touches on it, "different" otherwise
+- intro_ends_at: the [m:ss] marker where the real content begins, after any intro, channel plug or sponsor read; "" if it starts straight away or there are no markers
+${query ? `- answer_at: the [m:ss] marker where the video starts actually answering "${query}"; "" if it never does or there are no markers
+- answer_label: up to 8 words on what is said at answer_at (e.g. "Explains the 50-minute study block"); "" if answer_at is ""
+- topic_match: is the video about "${query}"? "exact" only if that is its main subject, "related" if it touches on it, "different" otherwise
 - answers_search_directly: true only if a viewer searching "${query}" would get a direct, usable answer from this video
 ` : ""}`;
 }

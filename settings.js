@@ -7,7 +7,8 @@ const SKIM_DEFAULTS = {
   geminiDailyCap: 200,       // max Gemini requests per day, then on-device takes over (0 = no cap)
   strictness: "balanced",    // "lenient" | "balanced" | "strict"
   prefetch: true,            // summarize videos on screen before you hover
-  prefetchCount: 5,          // how many per page
+  prefetchCount: 5,          // how many to load at once
+  prefetchOnScroll: true,    // keep pre-loading as you scroll (up to 40 per page)
   hoverDelay: 350,           // ms to rest on a video before its panel opens
   panelSide: "left",         // which side of the thumbnail the panel prefers: "left" or "right"
   showBadges: true,          // score chips on thumbnails

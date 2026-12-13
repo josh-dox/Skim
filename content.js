@@ -24,6 +24,7 @@ let activeVideoId = null;
 let prefetchEnabled = true;
 let showBadges = true;
 let showDiagnostics = false;
+let prefetchOnScroll = true;
 
 getSettings().then((settings) => {
   prefetchEnabled = settings.prefetch && settings.prefetchCount > 0;
@@ -31,6 +32,7 @@ getSettings().then((settings) => {
   HOVER_DELAY_MS = settings.hoverDelay;
   panelSide = settings.panelSide;
   showDiagnostics = settings.showDiagnostics;
+  prefetchOnScroll = settings.prefetchOnScroll;
   showBadges = settings.showBadges;
   if (settings.engine === "gemini") MAX_TRANSCRIPT_CHARS = 20000; // cloud model reads more, still fast
   if (prefetchEnabled) observeCards();
@@ -148,18 +150,40 @@ function pickTrack(tracks) {
 }
 
 // Turns YouTube's caption XML (either format) into plain text.
+// Turns YouTube's caption XML (either format) into timed lines: [{ start: seconds, text }].
 function parseTimedTextXml(xml) {
   const doc = new DOMParser().parseFromString(xml, "text/xml");
-  const nodes = [...doc.querySelectorAll("text, p")];
   const decoder = document.createElement("textarea");
-  return cleanText(
-    nodes
-      .map((n) => {
-        decoder.innerHTML = n.textContent; // decodes leftover entities like &#39;
-        return decoder.value;
-      })
-      .join(" ")
-  );
+  return [...doc.querySelectorAll("text, p")]
+    .map((n) => {
+      decoder.innerHTML = n.textContent; // decodes leftover entities like &#39;
+      const start = n.hasAttribute("start") ? parseFloat(n.getAttribute("start")) : Number(n.getAttribute("t") || 0) / 1000;
+      return { start: start || 0, text: cleanText(decoder.value) };
+    })
+    .filter((line) => line.text);
+}
+
+function formatTime(seconds) {
+  const s = Math.max(0, Math.round(seconds));
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const sec = String(s % 60).padStart(2, "0");
+  return h ? `${h}:${String(m).padStart(2, "0")}:${sec}` : `${m}:${sec}`;
+}
+
+// Joins timed lines into text with a [m:ss] marker about every 30 seconds, so the AI can say
+// where in the video something happens.
+function timedTranscript(lines) {
+  let nextMarker = 0;
+  const parts = [];
+  for (const line of lines) {
+    if (line.start >= nextMarker) {
+      parts.push(`[${formatTime(line.start)}]`);
+      nextMarker = line.start + 30;
+    }
+    parts.push(line.text);
+  }
+  return parts.join(" ");
 }
 
 // YouTube's own settings for this page (API key and web client version), read once from the page.
@@ -204,9 +228,9 @@ async function transcriptFromAppPlayer(appPlayer) {
   if (!xmlRes.ok) throw new Error(`captions HTTP ${xmlRes.status}`);
   const xml = await xmlRes.text();
   if (!xml) throw new Error("empty captions");
-  const text = parseTimedTextXml(xml);
-  if (!text) throw new Error("no text in captions");
-  return text;
+  const lines = parseTimedTextXml(xml);
+  if (!lines.length) throw new Error("no text in captions");
+  return lines;
 }
 
 // Method 2: YouTube's transcript panel API (what the "Show transcript" button uses).
@@ -228,13 +252,14 @@ async function transcriptFromPanel(initialData, clientVersion) {
   });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   const data = await res.json();
-  const text = cleanText(
-    findAll(data, "transcriptSegmentRenderer")
-      .map((seg) => (seg.snippet?.runs || []).map((r) => r.text).join(""))
-      .join(" ")
-  );
-  if (!text) throw new Error("empty transcript");
-  return text;
+  const lines = findAll(data, "transcriptSegmentRenderer")
+    .map((seg) => ({
+      start: Number(seg.startMs || 0) / 1000,
+      text: cleanText((seg.snippet?.runs || []).map((r) => r.text).join(""))
+    }))
+    .filter((line) => line.text);
+  if (!lines.length) throw new Error("empty transcript");
+  return lines;
 }
 
 // Method 3: the web player's caption link (often blocked now).
@@ -245,14 +270,11 @@ async function transcriptFromCaptions(player) {
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   const body = await res.text();
   if (!body) throw new Error("empty (blocked)");
-  const text = cleanText(
-    (JSON.parse(body).events || [])
-      .flatMap((e) => e.segs || [])
-      .map((s) => s.utf8)
-      .join("")
-  );
-  if (!text) throw new Error("no text");
-  return text;
+  const lines = (JSON.parse(body).events || [])
+    .map((e) => ({ start: Number(e.tStartMs || 0) / 1000, text: cleanText((e.segs || []).map((s) => s.utf8).join("")) }))
+    .filter((line) => line.text);
+  if (!lines.length) throw new Error("no text");
+  return lines;
 }
 
 async function fetchTranscript(videoId, appPlayer, getWatchPage) {
@@ -267,15 +289,15 @@ async function fetchTranscript(videoId, appPlayer, getWatchPage) {
   const failures = [];
   for (const [name, method] of attempts) {
     try {
-      const text = await method();
+      const lines = await method();
       console.debug(`[Skim] transcript via ${name} for ${videoId}`);
-      return { text, source: name, failures };
+      return { lines, source: name, failures };
     } catch (err) {
       failures.push(`${name}: ${err.message}`);
     }
   }
   console.debug(`[Skim] no transcript for ${videoId}`, failures);
-  return { text: "", source: null, failures };
+  return { lines: [], source: null, failures };
 }
 
 // The full watch page (about 1 MB) is only downloaded if the light app request isn't enough.
@@ -303,15 +325,16 @@ async function fetchVideoData(videoId) {
   }
 
   const details = appPlayer?.videoDetails?.title ? appPlayer.videoDetails : (await getWatchPage()).player.videoDetails || {};
-  const { text: transcript, source, failures } = await fetchTranscript(videoId, appPlayer, getWatchPage);
+  const { lines, source, failures } = await fetchTranscript(videoId, appPlayer, getWatchPage);
+  const words = lines.reduce((n, line) => n + line.text.split(" ").length, 0);
 
   return {
     title: details.title || "",
     channel: details.author || "",
     lengthSeconds: Number(details.lengthSeconds || 0),
     description: (details.shortDescription || "").slice(0, 1500),
-    transcript: sampleText(transcript, MAX_TRANSCRIPT_CHARS),
-    transcriptWords: transcript ? transcript.split(" ").length : 0,
+    transcript: lines.length ? sampleText(timedTranscript(lines), MAX_TRANSCRIPT_CHARS) : "",
+    transcriptWords: words,
     transcriptSource: source,
     transcriptFailures: failures.join("; "),
     usedWatchPage: Boolean(watchPage)
@@ -354,18 +377,29 @@ function getSummary(videoId, query, priority = false) {
     if (result && !result.error && !result.needsData) badgeCards(videoId, result);
     else clearPendingBadges(videoId);
   }).catch(() => clearPendingBadges(videoId));
-  job.finally(() => pending.delete(key));
+  job.finally(() => pending.delete(key)).catch(() => {}); // the job's own caller handles errors
   return job;
 }
 
-// ---------- Pre-loading visible videos ----------
+// ---------- Pre-loading the videos on screen ----------
+// Chrome tells us which cards are on (or near) the screen, so Skim never has to scan or measure
+// every card on a long page. Videos on screen are loaded a few at a time, top first, and keep
+// loading as you scroll. Videos you scroll past before they start are dropped from the queue.
 
-const queue = [];
-let queued = new Set();
+const PAGE_PREFETCH_CAP = 40; // never pre-load more than this many videos on one page
+
+const queue = []; // video IDs waiting to start
+let queued = new Set(); // every video ID queued on this page (waiting, running or done)
+let startedOnPage = 0;
 let workers = 0;
+const visible = new Set(); // cards currently on or near the screen
+let results = new Map(); // videoId -> chip info, for this page's search
+
+function badgeHost(card) {
+  return thumbnailOf(card);
+}
 
 function enqueue(videoId) {
-  if (!videoId || queued.has(videoId) || queued.size >= PREFETCH_LIMIT) return;
   queued.add(videoId);
   queue.push(videoId);
   pump();
@@ -375,16 +409,123 @@ function pump() {
   while (workers < PREFETCH_CONCURRENCY && queue.length) {
     const videoId = queue.shift();
     workers++;
+    startedOnPage++;
     getSummary(videoId, getSearchQuery())
       .catch(() => {}) // hovering will show any error
       .finally(() => {
         workers--;
         pump();
+        fill();
       });
   }
 }
 
-// ---------- Badges: a small chip on each thumbnail once its summary is ready ----------
+function visibleCardsForVideo(videoId) {
+  return [...visible].filter((card) => card.isConnected && getVideoId(card) === videoId);
+}
+
+// Queue the on-screen videos that haven't been read yet.
+function fill() {
+  if (!prefetchEnabled || !extensionAlive()) return;
+  const pageCap = prefetchOnScroll ? PAGE_PREFETCH_CAP : PREFETCH_LIMIT;
+
+  // Drop waiting videos that have scrolled out of view, so on-screen ones go first.
+  const onScreen = new Set([...visible].map(getVideoId).filter(Boolean));
+  for (let i = queue.length - 1; i >= 0; i--) {
+    if (!onScreen.has(queue[i])) {
+      const [dropped] = queue.splice(i, 1);
+      queued.delete(dropped);
+      clearPendingBadges(dropped);
+    }
+  }
+
+  const cards = [...visible]
+    .filter((card) => card.isConnected)
+    .map((card) => ({ card, top: card.getBoundingClientRect().top })) // only the few visible cards
+    .sort((a, b) => a.top - b.top);
+
+  for (const { card } of cards) {
+    if (queue.length + workers >= PREFETCH_LIMIT) break; // a few at a time
+    if (startedOnPage + queue.length >= pageCap) break;
+    if (isAd(card)) continue;
+    const videoId = getVideoId(card);
+    if (!videoId || queued.has(videoId)) continue;
+    markQueued(card, videoId);
+    enqueue(videoId);
+  }
+}
+
+// When a card comes into view: tidy its chip (YouTube re-uses cards for new videos) and
+// show its result if Skim already has one.
+function refreshCardBadge(card) {
+  const videoId = getVideoId(card);
+  const host = badgeHost(card);
+  const badge = host.querySelector(":scope > .skim-badge");
+  if (badge && badge.dataset.video !== videoId) badge.remove();
+  if (videoId && results.has(videoId)) applyBadge(card, videoId, results.get(videoId));
+}
+
+const visibility = new IntersectionObserver(
+  (entries) => {
+    for (const entry of entries) {
+      if (entry.isIntersecting) {
+        visible.add(entry.target);
+        refreshCardBadge(entry.target);
+      } else {
+        visible.delete(entry.target);
+      }
+    }
+    scheduleFill();
+  },
+  { rootMargin: "250px 0px" }
+);
+
+// Only look at cards Skim hasn't seen before, so the work doesn't grow with the page.
+const UNSEEN_CARDS = CARD_SELECTORS.split(", ").map((sel) => `${sel}:not([data-skim-seen])`).join(", ");
+function registerNewCards() {
+  for (const card of document.querySelectorAll(UNSEEN_CARDS)) {
+    card.dataset.skimSeen = "1";
+    visibility.observe(card);
+  }
+}
+
+let fillTimer = null;
+function scheduleFill() {
+  if (fillTimer) return;
+  fillTimer = setTimeout(() => {
+    fillTimer = null;
+    fill();
+  }, 150);
+}
+
+let registerTimer = null;
+new MutationObserver(() => {
+  if (registerTimer) return;
+  registerTimer = setTimeout(() => {
+    registerTimer = null;
+    if (extensionAlive()) registerNewCards();
+  }, 400);
+}).observe(document.documentElement, { childList: true, subtree: true });
+
+function observeCards() {
+  registerNewCards();
+  fill();
+}
+
+setInterval(() => extensionAlive() && registerNewCards(), 3000); // cheap safety net: only touches new cards
+
+// YouTube is a single-page app: start fresh when the page or search changes.
+document.addEventListener("yt-navigate-finish", () => {
+  queue.length = 0;
+  queued = new Set();
+  results = new Map();
+  startedOnPage = 0;
+  hidePanel();
+  document.querySelectorAll(".skim-badge").forEach((b) => b.remove());
+  setTimeout(observeCards, 500);
+});
+
+// ---------- Badges: a small chip on each thumbnail ----------
 
 function badgeInfo(result) {
   if (result.is_advertisement) return { text: "Ad", level: "bad" };
@@ -396,99 +537,41 @@ function badgeInfo(result) {
   return { text: v >= 7 ? "Clickbait" : v <= 3 ? "Legit" : "So-so", level: v <= 3 ? "good" : v >= 7 ? "bad" : "mid" };
 }
 
-function badgeCards(videoId, result) {
+function applyBadge(card, videoId, info) {
   if (!showBadges) return;
-  const { text, level } = badgeInfo(result);
-  for (const card of document.querySelectorAll(CARD_SELECTORS)) {
-    if (getVideoId(card) !== videoId) continue;
-    const host = card.querySelector("ytd-thumbnail, a#thumbnail, yt-thumbnail-view-model, a[href*='/watch']") || card;
-    let badge = host.querySelector(":scope > .skim-badge");
-    if (!badge) {
-      badge = document.createElement("div");
-      badge.className = "skim-badge";
-      if (getComputedStyle(host).position === "static") host.style.position = "relative";
-      host.appendChild(badge);
-    }
-    badge.dataset.video = videoId;
-    badge.dataset.level = level;
-    badge.textContent = text;
+  const host = badgeHost(card);
+  let badge = host.querySelector(":scope > .skim-badge");
+  if (!badge) {
+    badge = document.createElement("div");
+    badge.className = "skim-badge";
+    if (getComputedStyle(host).position === "static") host.style.position = "relative";
+    host.appendChild(badge);
   }
+  badge.dataset.video = videoId;
+  badge.dataset.level = info.level;
+  badge.textContent = info.text;
 }
 
-// If a summary failed, don't leave a "Reading…" chip spinning forever.
+function badgeCards(videoId, result) {
+  const info = badgeInfo(result);
+  results.set(videoId, info);
+  for (const card of visibleCardsForVideo(videoId)) applyBadge(card, videoId, info);
+}
+
+// If a summary failed or was dropped, don't leave a "Reading…" chip spinning.
 function clearPendingBadges(videoId) {
   for (const badge of document.querySelectorAll(`.skim-badge[data-level="pending"][data-video="${CSS.escape(videoId)}"]`)) {
     badge.remove();
   }
 }
 
-// YouTube re-uses card elements; drop badges that now sit on a different video.
-function clearStaleBadges() {
-  for (const badge of document.querySelectorAll(".skim-badge")) {
-    const card = badge.closest(CARD_SELECTORS);
-    if (!card || getVideoId(card) !== badge.dataset.video) badge.remove();
-  }
-}
-
-// Every so often, look for videos on (or just below) the screen and queue them, top to bottom.
-// A steady scan works on YouTube, whose page never stops changing, where "wait until quiet" never fires.
-function isNearViewport(card) {
-  const r = card.getBoundingClientRect();
-  return r.height > 0 && r.bottom > -100 && r.top < window.innerHeight + 300;
-}
-
-function observeCards() {
-  if (!extensionAlive()) return; // stop quietly on a stale tab
-  clearStaleBadges();
-  if (!prefetchEnabled || queued.size >= PREFETCH_LIMIT) return;
-  for (const card of document.querySelectorAll(CARD_SELECTORS)) {
-    if (queued.size >= PREFETCH_LIMIT) break;
-    if (!isNearViewport(card) || isAd(card)) continue;
-    const videoId = getVideoId(card);
-    if (videoId && !queued.has(videoId)) {
-      markQueued(card, videoId);
-      enqueue(videoId);
-    }
-  }
-}
-
 // A grey "Reading…" chip while a video waits or is being summarized.
 function markQueued(card, videoId) {
   if (!showBadges) return;
-  const host = card.querySelector("ytd-thumbnail, a#thumbnail, yt-thumbnail-view-model, a[href*='/watch']") || card;
+  const host = badgeHost(card);
   if (host.querySelector(":scope > .skim-badge")) return;
-  const badge = document.createElement("div");
-  badge.className = "skim-badge";
-  badge.dataset.video = videoId;
-  badge.dataset.level = "pending";
-  badge.textContent = "Reading…";
-  if (getComputedStyle(host).position === "static") host.style.position = "relative";
-  host.appendChild(badge);
+  applyBadge(card, videoId, { text: "Reading…", level: "pending" });
 }
-
-let lastScan = 0;
-let scanTimer = null;
-function scheduleScan() {
-  const wait = Math.max(0, 500 - (Date.now() - lastScan)); // at most twice a second
-  if (scanTimer) return;
-  scanTimer = setTimeout(() => {
-    scanTimer = null;
-    lastScan = Date.now();
-    observeCards();
-  }, wait);
-}
-
-new MutationObserver(scheduleScan).observe(document.documentElement, { childList: true, subtree: true });
-window.addEventListener("scroll", scheduleScan, { passive: true });
-setInterval(observeCards, 2000); // safety net
-
-// YouTube is a single-page app: reset the pre-load budget when the page changes.
-document.addEventListener("yt-navigate-finish", () => {
-  queue.length = 0;
-  queued = new Set();
-  hidePanel();
-  setTimeout(observeCards, 500);
-});
 
 // ---------- Panel ----------
 
@@ -552,7 +635,11 @@ function el(tag, className, text) {
 function panelHeader(label) {
   const head = el("div", "yhb-head");
   const logo = document.createElement("img");
-  logo.src = chrome.runtime.getURL("icons/icon32.png");
+  try {
+    logo.src = chrome.runtime.getURL("icons/icon32.png");
+  } catch {
+    // stale tab after an update: skip the logo
+  }
   logo.alt = "";
   head.append(logo, el("span", "yhb-brand", "Skim"));
   if (label) head.append(el("span", "yhb-engine", label));
@@ -585,10 +672,33 @@ function scoreRow(label, value, invert = false) {
   return row;
 }
 
+// "Jump to the good part": links that open the video at the right moment.
+function momentLinks(moments, videoId) {
+  if (!moments || !videoId) return null;
+  const box = el("div", "yhb-moments");
+  const link = (seconds, icon, label, detail) => {
+    const a = document.createElement("a");
+    a.className = "yhb-moment";
+    a.href = `/watch?v=${encodeURIComponent(videoId)}&t=${Math.floor(seconds)}s`;
+    a.append(el("span", "yhb-moment-icon", icon), el("span", "yhb-moment-text", label));
+    if (detail) a.append(el("span", "yhb-moment-detail", detail));
+    return a;
+  };
+  if (moments.answerAt !== null && moments.answerAt !== undefined) {
+    box.append(link(moments.answerAt, "▶", `Answer at ${formatTime(moments.answerAt)}`, moments.answerLabel));
+  }
+  if (moments.introEnds !== null && moments.introEnds !== undefined) {
+    box.append(link(moments.introEnds, "⏭", `Skip intro, starts at ${formatTime(moments.introEnds)}`));
+  }
+  return box.childElementCount ? box : null;
+}
+
 function renderResult(result) {
   const nodes = [panelHeader(result.engine || "")];
   if (result.verdict) nodes.push(el("div", "yhb-verdict", result.verdict));
   nodes.push(el("p", "yhb-summary", result.summary || "No summary available."));
+  const moments = momentLinks(result.moments, activeVideoId);
+  if (moments) nodes.push(moments);
 
   const scores = el("div", "yhb-scores");
   if (result.match_score !== null && result.match_score !== undefined) {

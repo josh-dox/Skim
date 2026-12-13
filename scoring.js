@@ -46,8 +46,35 @@ function buildMeta(data, query) {
   return {
     title: data.title || "",
     hasTranscript: Boolean(data.transcript),
+    timed: /\[\d+:\d\d(?::\d\d)?\]/.test(data.transcript || ""),
+    lengthSeconds: Number(data.lengthSeconds || 0),
     coverage: query ? keywordCoverage(query, data) : 1
   };
+}
+
+// "3:42" or "1:02:03" (with or without brackets) -> seconds, or null.
+function parseTimestamp(text) {
+  const match = String(text || "").match(/(\d+):(\d\d)(?::(\d\d))?/);
+  if (!match) return null;
+  const [, a, b, c] = match.map(Number);
+  return c === undefined || Number.isNaN(c) ? a * 60 + b : a * 3600 + b * 60 + c;
+}
+
+// Where to jump to, checked against the video's real length. Nothing is shown unless the AI
+// pointed at a real moment in a timed transcript.
+function keyMoments(answers, meta, query) {
+  if (!meta.timed) return null;
+  const length = meta.lengthSeconds || Infinity;
+  const valid = (s) => s !== null && s >= 0 && s < length - 5;
+
+  let introEnds = parseTimestamp(answers.intro_ends_at);
+  if (!valid(introEnds) || introEnds < 15 || introEnds > length * 0.5) introEnds = null; // not worth a button
+
+  let answerAt = query ? parseTimestamp(answers.answer_at) : null;
+  if (!valid(answerAt) || answers.topic_match === "different") answerAt = null;
+  const answerLabel = answerAt === null ? "" : String(answers.answer_label || "").slice(0, 80);
+
+  return introEnds === null && answerAt === null ? null : { introEnds, answerAt, answerLabel };
 }
 
 // answers: the AI's multiple-choice answers. meta: from buildMeta. Returns display scores.
@@ -74,7 +101,8 @@ function scoreAnswers(answers, meta, query, strictness = "balanced") {
     summary: String(answers.summary || ""),
     promotion,
     promo_note: promotion === "none" ? "" : String(answers.promo_note || ""),
-    is_advertisement: promotion === "advertisement"
+    is_advertisement: promotion === "advertisement",
+    moments: keyMoments(answers, meta, query)
   };
 
   // Clickbait: the AI's judgment of overpromising, plus title red flags.

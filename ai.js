@@ -35,11 +35,14 @@ function buildSchema(hasQuery) {
     title_overpromises: pick("no", "somewhat", "heavily"),
     filler: pick("little", "some", "lots"),
     depth: pick("superficial", "basic", "thorough"),
-    concrete_takeaways: { type: "integer", minimum: 0, maximum: 5 }
+    concrete_takeaways: { type: "integer", minimum: 0, maximum: 5 },
+    intro_ends_at: { type: "string" }
   };
   if (hasQuery) {
     properties.topic_match = pick("exact", "related", "different");
     properties.answers_search_directly = { type: "boolean" };
+    properties.answer_at = { type: "string" };
+    properties.answer_label = { type: "string" };
   }
   return { type: "object", properties, required: Object.keys(properties), additionalProperties: false };
 }

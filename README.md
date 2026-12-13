@@ -5,7 +5,7 @@
 <h3 align="center">See what a YouTube video is really about — before you click.</h3>
 
 <p align="center">
-  <img alt="Version" src="https://img.shields.io/badge/version-0.9.0-e50b0b?style=flat-square">
+  <img alt="Version" src="https://img.shields.io/badge/version-0.10.0-e50b0b?style=flat-square">
   <img alt="Chrome" src="https://img.shields.io/badge/Chrome-138%2B-e50b0b?style=flat-square&logo=googlechrome&logoColor=white">
   <img alt="Manifest V3" src="https://img.shields.io/badge/Manifest-V3-444?style=flat-square">
   <img alt="Free" src="https://img.shields.io/badge/cost-free-1f9d55?style=flat-square">
@@ -24,11 +24,12 @@ Skim is a Chrome extension that reads a video's transcript and tells you, in a g
 | | |
 |---|---|
 | **Hover summaries** | A verdict and two-sentence summary of what the video actually covers. |
+| **Jump to the good part** | "Answer at 3:42" and "Skip intro" buttons open the video right where it matters. |
 | **Honest scores** | *Matches your search*, *Clickbait* and *Filler*, each out of 10. |
 | **Score chips** | Every video on the page gets a coloured chip on its thumbnail, so you can scan results without hovering. |
 | **Reads the transcript** | Judges what's actually said, not just the title. The panel tells you when it read the transcript. |
 | **Ad-aware** | Skips ads entirely, and tells a sponsor read or a course plug apart from a real sales pitch. |
-| **Pre-loading** | Summarises the top results in the background, so answers are waiting before you hover. |
+| **Pre-loading** | Summarises the videos on screen in the background, and keeps going as you scroll, so answers are waiting before you hover. |
 | **Your choice of AI** | Private on-device AI, or fast Gemini Flash with a free key. |
 | **Adjustable strictness** | Lenient, Balanced or Strict scoring, switchable at any time. |
 | **Usage dashboard** | See today's requests, set a daily cap, and watch how much memory saves you. |
@@ -44,7 +45,7 @@ Skim is a Chrome extension that reads a video's transcript and tells you, in a g
 | **AI engine** | On-device (Gemini Nano, private, slower) or Gemini Flash (free key, fast) | On-device |
 | **Daily cap** | Max Gemini requests per day, then Skim switches to on-device | 200 |
 | **Strictness** | Lenient, Balanced or Strict scoring | Balanced |
-| **Pre-loading** | On/off, and how many videos per page | On, 5 |
+| **Pre-loading** | On/off, how many videos at once, and whether to keep going as you scroll (max 40 per page) | On, 5, on |
 | **Hover delay** | How long to rest on a video before the panel opens | 350 ms |
 | **Panel position** | Left or right of the thumbnail (switches sides if there's no room) | Left |
 | **Score chips** | Show scores on thumbnails | On |
@@ -114,6 +115,7 @@ Full details are in [PRIVACY.md](PRIVACY.md).
 - [x] Pre-loading with score chips on thumbnails
 - [x] Strict, rule-based scoring with ad detection and adjustable strictness
 - [x] Usage dashboard, daily cap and full settings page
+- [x] Jump to the moment a video answers your search
 - [ ] Publish to the Chrome Web Store
 - [ ] Keyboard shortcut to toggle Skim
 - [ ] Summaries on the watch page's sidebar recommendations
