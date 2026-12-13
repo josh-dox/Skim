@@ -5,7 +5,7 @@
 <h3 align="center">See what a YouTube video is really about — before you click.</h3>
 
 <p align="center">
-  <img alt="Version" src="https://img.shields.io/badge/version-0.8.3-e50b0b?style=flat-square">
+  <img alt="Version" src="https://img.shields.io/badge/version-0.9.0-e50b0b?style=flat-square">
   <img alt="Chrome" src="https://img.shields.io/badge/Chrome-138%2B-e50b0b?style=flat-square&logo=googlechrome&logoColor=white">
   <img alt="Manifest V3" src="https://img.shields.io/badge/Manifest-V3-444?style=flat-square">
   <img alt="Free" src="https://img.shields.io/badge/cost-free-1f9d55?style=flat-square">
@@ -46,7 +46,9 @@ Skim is a Chrome extension that reads a video's transcript and tells you, in a g
 | **Strictness** | Lenient, Balanced or Strict scoring | Balanced |
 | **Pre-loading** | On/off, and how many videos per page | On, 5 |
 | **Hover delay** | How long to rest on a video before the panel opens | 350 ms |
+| **Panel position** | Left or right of the thumbnail (switches sides if there's no room) | Left |
 | **Score chips** | Show scores on thumbnails | On |
+| **Diagnostics** | Explain in the panel why a transcript couldn't be read | Off |
 | **Memory** | How long to remember summaries (1 day to forever) | 7 days |
 
 ## 🚀 Install
@@ -99,7 +101,7 @@ Small AI models rate almost everything 8 or 9 when asked for a number, so Skim n
 
 - **On-device mode:** everything stays on your computer. Nothing is sent anywhere.
 - **Gemini Flash mode:** the video's title, description and transcript excerpt (never your identity or browsing history) are sent to Google's Gemini API using *your own* key. On the free tier, Google may use that data to improve its products.
-- Your API key is stored in Chrome's extension storage and is never sent anywhere except Google.
+- Your API key stays on your computer (it is never synced to your Google account) and is only ever sent to Google's Gemini API.
 - Skim has no server, no accounts, no analytics and no tracking.
 
 Full details are in [PRIVACY.md](PRIVACY.md).

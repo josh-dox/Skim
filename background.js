@@ -138,9 +138,14 @@ async function geminiUsedToday() {
   return usage[todayKey()]?.gemini || 0;
 }
 
+// After Gemini says "limit reached", leave it alone for a while instead of asking again for every video.
+const GEMINI_COOLDOWN_MS = 10 * 60 * 1000;
+
 async function getEngine() {
   const { engine, geminiKey, geminiModel, geminiDailyCap } = await getSettings();
   if (engine !== "gemini" || !geminiKey) return { name: "nano" };
+  const { geminiPausedUntil = 0 } = await chrome.storage.local.get("geminiPausedUntil");
+  if (Date.now() < geminiPausedUntil) return { name: "nano", paused: true };
   if (geminiDailyCap > 0 && (await geminiUsedToday()) >= geminiDailyCap) return { name: "nano", capped: true };
   return { name: "gemini", key: geminiKey, model: geminiModel };
 }
@@ -195,17 +200,30 @@ async function summarize({ videoId, query = "", data, priority = false }) {
         result = await summarizeWithGemini(engine, data, query);
         bumpUsage("gemini");
       } catch (err) {
-        bumpUsage("nano");
+        if (err.status === 429) await chrome.storage.local.set({ geminiPausedUntil: Date.now() + GEMINI_COOLDOWN_MS });
         console.warn("[Skim] Gemini failed, using on-device AI:", err.message);
-        result = { ...(await enqueueModel(videoId, priority, () => summarizeWithRetries(data, query))), engine: "on-device (Gemini unavailable)" };
+        const backup = await onDeviceBackup(videoId, priority, data, query, err.status === 429
+          ? "Gemini's free limit is reached for now, and on-device AI isn't available on this computer. Skim will try Gemini again in a few minutes."
+          : `${err.message} On-device AI isn't available here as a backup.`);
+        bumpUsage("nano");
+        result = { ...backup, engine: "On-device (Gemini unavailable)" };
       }
     } else {
-      result = await enqueueModel(videoId, priority, () => summarizeWithRetries(data, query));
+      result = engine.capped || engine.paused
+        ? await onDeviceBackup(videoId, priority, data, query, engine.capped
+          ? "You've reached today's Gemini cap, and on-device AI isn't available on this computer. Raise the cap in Skim's settings, or try again tomorrow."
+          : "Gemini's free limit is reached for now, and on-device AI isn't available on this computer. Skim will try Gemini again in a few minutes.")
+        : await enqueueModel(videoId, priority, () => summarizeWithRetries(data, query));
       if (engine.capped) result.engine = "On-device (daily Gemini cap reached)";
+      if (engine.paused) result.engine = "On-device (Gemini limit, retrying soon)";
       bumpUsage("nano");
     }
     const stored = { ...result, meta: buildMeta(data, query), hadTranscript: Boolean(data.transcript), transcriptWords: data.transcriptWords || 0, transcriptSource: data.transcriptSource || null, transcriptFailures: data.transcriptFailures || "", savedAt: Date.now() };
     await chrome.storage.local.set({ [key]: stored });
+    if (++writesSincePrune >= 25) {
+      writesSincePrune = 0;
+      pruneCache();
+    }
     return forDisplay(stored);
   })();
 
@@ -216,6 +234,39 @@ async function summarize({ videoId, query = "", data, priority = false }) {
     inFlight.delete(key);
   }
 }
+
+// When Gemini can't be used, fall back to the on-device model; if that's unavailable too,
+// explain the Gemini problem rather than the on-device one.
+async function onDeviceBackup(videoId, priority, data, query, messageIfUnavailable) {
+  try {
+    return await enqueueModel(videoId, priority, () => summarizeWithRetries(data, query));
+  } catch (err) {
+    if (/built-in AI|on-device AI|Chrome 138/i.test(err.message)) throw new Error(messageIfUnavailable);
+    throw err;
+  }
+}
+
+// ---------- Housekeeping: delete expired or outdated summaries ----------
+
+async function pruneCache() {
+  const { cacheDays } = await getSettings();
+  const all = await chrome.storage.local.get(null);
+  const now = Date.now();
+  const stale = Object.keys(all).filter((key) => {
+    if (key.startsWith("yhb:") || (key.startsWith("skim:") && !key.startsWith(CACHE_PREFIX))) return true; // old formats
+    if (!key.startsWith(CACHE_PREFIX) || cacheDays === 0) return false;
+    return now - (all[key]?.savedAt || 0) > cacheDays * 86400000;
+  });
+  if (stale.length) await chrome.storage.local.remove(stale);
+  return stale.length;
+}
+
+let writesSincePrune = 0;
+chrome.runtime.onStartup.addListener(() => pruneCache());
+chrome.runtime.onInstalled.addListener(() => {
+  pruneCache();
+  getSettings(); // moves an old synced API key to local storage
+});
 
 chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
   if (message?.type === "prioritize") {

@@ -36,7 +36,7 @@ document.addEventListener("change", async (event) => {
   if (!el) return;
   const key = el.dataset.setting;
   settings[key] = readValue(el);
-  await chrome.storage.sync.set({ [key]: settings[key] });
+  await saveSetting(key, settings[key]);
   updateDerived();
   toast(key === "geminiKey" ? "API key saved" : "Saved");
 });

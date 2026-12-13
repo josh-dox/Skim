@@ -1,6 +1,6 @@
 # Skim Privacy Policy
 
-_Last updated: December 12, 2026_
+_Last updated: December 12, 2026 (v0.9.0)_
 
 Skim is a Chrome extension that summarises and scores YouTube videos. This policy explains what data Skim handles and where it goes.
 
@@ -16,7 +16,7 @@ Skim is a Chrome extension that summarises and scores YouTube videos. This polic
 **On YouTube pages**, Skim reads the title, description and transcript of videos you hover over or that appear in your results, plus your current search terms. It uses these only to produce the summary and scores.
 
 **Stored on your computer** (in Chrome's extension storage):
-- Your settings, including your Gemini API key if you add one.
+- Your settings. Most settings sync through your Chrome profile like any extension's; your Gemini API key, if you add one, is kept on this computer only and never synced.
 - Saved summaries, so repeat views don't need the AI again. You choose how long they're kept, and you can clear them at any time in Skim's settings.
 - Daily usage counts (numbers only) for the usage dashboard, kept for two weeks.
 

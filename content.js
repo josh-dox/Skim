@@ -23,12 +23,14 @@ let panel = null;
 let activeVideoId = null;
 let prefetchEnabled = true;
 let showBadges = true;
+let showDiagnostics = false;
 
 getSettings().then((settings) => {
   prefetchEnabled = settings.prefetch && settings.prefetchCount > 0;
   PREFETCH_LIMIT = settings.prefetchCount;
   HOVER_DELAY_MS = settings.hoverDelay;
   panelSide = settings.panelSide;
+  showDiagnostics = settings.showDiagnostics;
   showBadges = settings.showBadges;
   if (settings.engine === "gemini") MAX_TRANSCRIPT_CHARS = 20000; // cloud model reads more, still fast
   if (prefetchEnabled) observeCards();
@@ -160,8 +162,26 @@ function parseTimedTextXml(xml) {
   );
 }
 
-// Method 1: ask YouTube's player API as the Android app does. Its caption links usually aren't blocked.
-async function transcriptFromAndroidPlayer(videoId, apiKey) {
+// YouTube's own settings for this page (API key and web client version), read once from the page.
+let pageConfigCache = null;
+function pageConfig() {
+  if (pageConfigCache) return pageConfigCache;
+  let apiKey = "";
+  let clientVersion = "";
+  for (const script of document.scripts) {
+    const text = script.textContent;
+    if (!text.includes("INNERTUBE")) continue;
+    apiKey ||= text.match(/"INNERTUBE_API_KEY":"([^"]+)"/)?.[1] || "";
+    clientVersion ||= text.match(/"INNERTUBE_CLIENT_VERSION":"([^"]+)"/)?.[1] || "";
+    if (apiKey && clientVersion) break;
+  }
+  pageConfigCache = { apiKey, clientVersion: clientVersion || "2.20250101.00.00" };
+  return pageConfigCache;
+}
+
+// Ask YouTube's player API as the Android app does. One small JSON reply gives the title,
+// description, length and caption links, so the full watch page usually isn't needed.
+async function fetchAppPlayer(videoId, apiKey) {
   const res = await fetch(`/youtubei/v1/player?prettyPrint=false${apiKey ? `&key=${apiKey}` : ""}`, {
     method: "POST",
     credentials: "omit",
@@ -172,8 +192,13 @@ async function transcriptFromAndroidPlayer(videoId, apiKey) {
     })
   });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  const data = await res.json();
-  const tracks = data?.captions?.playerCaptionsTracklistRenderer?.captionTracks || [];
+  return res.json();
+}
+
+// Method 1: captions from the app's player reply. Its caption links usually aren't blocked.
+async function transcriptFromAppPlayer(appPlayer) {
+  if (!appPlayer) throw new Error("no player reply");
+  const tracks = appPlayer.captions?.playerCaptionsTracklistRenderer?.captionTracks || [];
   if (!tracks.length) throw new Error("no caption tracks");
   const xmlRes = await fetch(pickTrack(tracks).baseUrl.replace("&fmt=srv3", ""), { credentials: "omit" });
   if (!xmlRes.ok) throw new Error(`captions HTTP ${xmlRes.status}`);
@@ -230,11 +255,14 @@ async function transcriptFromCaptions(player) {
   return text;
 }
 
-async function fetchTranscript(videoId, initialData, player, clientVersion, apiKey) {
+async function fetchTranscript(videoId, appPlayer, getWatchPage) {
   const attempts = [
-    ["app", () => transcriptFromAndroidPlayer(videoId, apiKey)],
-    ["panel", () => transcriptFromPanel(initialData, clientVersion)],
-    ["captions", () => transcriptFromCaptions(player)]
+    ["app", () => transcriptFromAppPlayer(appPlayer)],
+    ["panel", async () => {
+      const page = await getWatchPage();
+      return transcriptFromPanel(page.initialData, page.clientVersion);
+    }],
+    ["captions", async () => transcriptFromCaptions((await getWatchPage()).player)]
   ];
   const failures = [];
   for (const [name, method] of attempts) {
@@ -250,19 +278,32 @@ async function fetchTranscript(videoId, initialData, player, clientVersion, apiK
   return { text: "", source: null, failures };
 }
 
-async function fetchVideoData(videoId) {
+// The full watch page (about 1 MB) is only downloaded if the light app request isn't enough.
+async function loadWatchPage(videoId) {
   const res = await fetch(`/watch?v=${encodeURIComponent(videoId)}`, { credentials: "include" });
   const html = await res.text();
   const player = extractJson(html, "ytInitialPlayerResponse =");
   if (!player) throw new Error("Couldn't read this video's page.");
-  const initialData = extractJson(html, "ytInitialData =");
-  const clientVersion =
-    html.match(/"INNERTUBE_CLIENT_VERSION":"([^"]+)"/)?.[1] || "2.20250101.00.00";
+  return {
+    player,
+    initialData: extractJson(html, "ytInitialData ="),
+    clientVersion: html.match(/"INNERTUBE_CLIENT_VERSION":"([^"]+)"/)?.[1] || pageConfig().clientVersion
+  };
+}
 
-  const apiKey = html.match(/"INNERTUBE_API_KEY":"([^"]+)"/)?.[1] || "";
+async function fetchVideoData(videoId) {
+  let watchPage = null;
+  const getWatchPage = async () => (watchPage ??= await loadWatchPage(videoId));
 
-  const details = player.videoDetails || {};
-  const { text: transcript, source, failures } = await fetchTranscript(videoId, initialData, player, clientVersion, apiKey);
+  let appPlayer = null;
+  try {
+    appPlayer = await fetchAppPlayer(videoId, pageConfig().apiKey);
+  } catch {
+    // fall back to the watch page below
+  }
+
+  const details = appPlayer?.videoDetails?.title ? appPlayer.videoDetails : (await getWatchPage()).player.videoDetails || {};
+  const { text: transcript, source, failures } = await fetchTranscript(videoId, appPlayer, getWatchPage);
 
   return {
     title: details.title || "",
@@ -272,7 +313,8 @@ async function fetchVideoData(videoId) {
     transcript: sampleText(transcript, MAX_TRANSCRIPT_CHARS),
     transcriptWords: transcript ? transcript.split(" ").length : 0,
     transcriptSource: source,
-    transcriptFailures: failures.join("; ")
+    transcriptFailures: failures.join("; "),
+    usedWatchPage: Boolean(watchPage)
   };
 }
 
@@ -310,7 +352,8 @@ function getSummary(videoId, query, priority = false) {
   pending.set(key, job);
   job.then((result) => {
     if (result && !result.error && !result.needsData) badgeCards(videoId, result);
-  }).catch(() => {});
+    else clearPendingBadges(videoId);
+  }).catch(() => clearPendingBadges(videoId));
   job.finally(() => pending.delete(key));
   return job;
 }
@@ -369,6 +412,13 @@ function badgeCards(videoId, result) {
     badge.dataset.video = videoId;
     badge.dataset.level = level;
     badge.textContent = text;
+  }
+}
+
+// If a summary failed, don't leave a "Reading…" chip spinning forever.
+function clearPendingBadges(videoId) {
+  for (const badge of document.querySelectorAll(`.skim-badge[data-level="pending"][data-video="${CSS.escape(videoId)}"]`)) {
+    badge.remove();
   }
 }
 
@@ -557,7 +607,7 @@ function renderResult(result) {
   }
   if (result.hadTranscript === false) {
     nodes.push(el("div", "yhb-note", "No transcript found, so this is based on the title and description only."));
-    if (result.transcriptFailures) nodes.push(el("div", "yhb-note yhb-debug", `Tried ${result.transcriptFailures}`));
+    if (showDiagnostics && result.transcriptFailures) nodes.push(el("div", "yhb-note yhb-debug", `Tried ${result.transcriptFailures}`));
   } else if (result.transcriptWords) {
     nodes.push(el("div", "yhb-note yhb-ok", `✓ Read the transcript (${result.transcriptWords.toLocaleString()} words, via ${result.transcriptSource})`));
   }

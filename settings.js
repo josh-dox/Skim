@@ -11,9 +11,33 @@ const SKIM_DEFAULTS = {
   hoverDelay: 350,           // ms to rest on a video before its panel opens
   panelSide: "left",         // which side of the thumbnail the panel prefers: "left" or "right"
   showBadges: true,          // score chips on thumbnails
-  cacheDays: 7               // how long to remember summaries (0 = forever)
+  cacheDays: 7,              // how long to remember summaries (0 = forever)
+  showDiagnostics: false     // show why a transcript couldn't be read, in the panel
 };
 
+// Settings that must stay on this computer and never sync to the user's Google account.
+const LOCAL_ONLY = ["geminiKey"];
+
 async function getSettings() {
-  return chrome.storage.sync.get(SKIM_DEFAULTS);
+  const syncDefaults = { ...SKIM_DEFAULTS };
+  for (const key of LOCAL_ONLY) delete syncDefaults[key];
+  const [synced, local] = await Promise.all([
+    chrome.storage.sync.get({ ...syncDefaults, geminiKey: "" }), // geminiKey here only to migrate old installs
+    chrome.storage.local.get({ geminiKey: "" })
+  ]);
+  // One-time move: versions before 0.9 kept the API key in synced storage.
+  if (synced.geminiKey) {
+    if (!local.geminiKey) {
+      local.geminiKey = synced.geminiKey;
+      await chrome.storage.local.set({ geminiKey: synced.geminiKey });
+    }
+    await chrome.storage.sync.remove("geminiKey");
+  }
+  delete synced.geminiKey;
+  return { ...synced, ...local };
+}
+
+async function saveSetting(key, value) {
+  const area = LOCAL_ONLY.includes(key) ? chrome.storage.local : chrome.storage.sync;
+  await area.set({ [key]: value });
 }
