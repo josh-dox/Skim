@@ -4,32 +4,39 @@
   <meta charset="UTF-8">
   <title>Skim — Settings</title>
   <style>
-    body { font-family: system-ui, sans-serif; max-width: 520px; margin: 40px auto; padding: 0 16px; color: #222; }
-    h1 { font-size: 20px; }
-    label { display: block; margin-top: 16px; font-weight: 600; }
-    input { width: 100%; padding: 8px; margin-top: 6px; box-sizing: border-box; font-size: 14px; }
+    body { font-family: system-ui, sans-serif; max-width: 520px; margin: 40px auto; padding: 0 16px; color: #222; line-height: 1.5; }
+    h1 { font-size: 22px; margin-bottom: 4px; }
+    .tagline { color: #666; margin-top: 0; }
+    .card { border: 1px solid #ddd; border-radius: 10px; padding: 16px; margin-top: 20px; }
+    .status { font-weight: 600; }
+    .ok { color: #2a8a3e; }
+    .warn { color: #b26b00; }
+    .bad { color: #c0392b; }
+    button { margin-top: 12px; padding: 8px 16px; font-size: 14px; cursor: pointer; }
+    button[hidden] { display: none; }
+    progress { width: 100%; margin-top: 10px; }
     small { color: #666; }
-    button { margin-top: 20px; padding: 8px 16px; font-size: 14px; cursor: pointer; }
-    #status { margin-left: 10px; color: #2a8a3e; }
+    #cacheStatus { margin-left: 10px; color: #2a8a3e; }
   </style>
 </head>
 <body>
   <h1>Skim</h1>
+  <p class="tagline">See what a video's really about before you click.</p>
 
-  <label for="apiKey">Anthropic API key</label>
-  <input id="apiKey" type="password" placeholder="sk-ant-...">
-  <small>Stored in your browser's extension storage. Get one at console.anthropic.com.</small>
-
-  <label for="model">Model</label>
-  <input id="model" type="text" placeholder="claude-haiku-5-5">
-  <small>A small, fast model is plenty for summaries.</small>
-
-  <div>
-    <button id="save">Save</button>
-    <button id="clear">Clear cache</button>
-    <span id="status"></span>
+  <div class="card">
+    <div>On-device AI: <span id="status" class="status">Checking…</span></div>
+    <div id="detail"></div>
+    <button id="setup" hidden>Set up on-device AI</button>
+    <progress id="progress" max="100" value="0" hidden></progress>
+    <p><small>Skim uses the AI model built into Chrome. It runs entirely on your computer, so it's free and nothing you watch is sent anywhere.</small></p>
   </div>
 
+  <div class="card">
+    <button id="clear">Clear saved summaries</button>
+    <span id="cacheStatus"></span>
+  </div>
+
+  <script src="ai.js"></script>
   <script src="options.js"></script>
 </body>
 </html>

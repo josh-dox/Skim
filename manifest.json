@@ -1,13 +1,11 @@
 {
   "manifest_version": 3,
   "name": "Skim",
-  "version": "0.1.0",
-  "description": "See what a YouTube video is really about before you click: AI summary, search match and clickbait rating on hover.",
-  "permissions": ["storage"],
-  "host_permissions": [
-    "https://www.youtube.com/*",
-    "https://api.anthropic.com/*"
-  ],
+  "version": "0.2.0",
+  "description": "See what a YouTube video is really about before you click: free on-device AI summary, search match and clickbait rating on hover.",
+  "minimum_chrome_version": "138",
+  "permissions": ["storage", "offscreen"],
+  "host_permissions": ["https://www.youtube.com/*"],
   "background": {
     "service_worker": "background.js"
   },

@@ -3,7 +3,7 @@
 // transcript, asks the background worker for a summary, and shows a panel.
 
 const HOVER_DELAY_MS = 600; // wait this long before fetching, so quick mouse passes don't cost anything
-const MAX_TRANSCRIPT_CHARS = 40000; // keeps prompts (and costs) bounded
+const MAX_TRANSCRIPT_CHARS = 12000; // the on-device model has a small context window
 
 // YouTube uses different card elements on different pages (search, home, sidebar).
 const CARD_SELECTORS = [

@@ -2,6 +2,8 @@
 
 A Chrome extension that shows you a quick AI summary of a YouTube video before you even click on it, so you can skip the clickbait and find the videos that actually answer your question.
 
+**Free and private.** Skim uses the AI model built into Chrome (Gemini Nano). It runs entirely on your computer: no API key, no account, no cost, and nothing you watch is sent anywhere.
+
 Hover over any video to see:
 
 - **Verdict** – a few words on whether it's worth your time
@@ -10,12 +12,21 @@ Hover over any video to see:
 - **Clickbait** – how much the title overpromises (0–10, lower is better)
 - **Filler** – how much is intro, sponsor reads and padding (0–10, lower is better)
 
+## Requirements
+
+Chrome's built-in AI needs:
+
+- Chrome 138 or later on Windows 10/11, macOS 13+, Linux, or a Chromebook Plus
+- About 22 GB of free disk space (the model itself is a few GB)
+- A GPU with more than 4 GB of video memory, **or** 16 GB of RAM and 4+ CPU cores
+- Wi-Fi or another unmetered connection for the one-time model download
+
 ## Install (developer mode)
 
 1. Open `chrome://extensions` in Chrome.
 2. Turn on **Developer mode** (top right).
 3. Click **Load unpacked** and choose this folder.
-4. Click the extension's icon (or its **Details → Extension options**) and paste your Anthropic API key.
+4. Click Skim's toolbar icon to open its settings, then click **Set up on-device AI** and wait for the download to finish.
 5. Go to YouTube, search for something, and rest your cursor on a video for about half a second.
 
 After editing code, hit the reload ↻ button on the extension's card in `chrome://extensions`, then refresh YouTube.
@@ -27,7 +38,8 @@ hover (600 ms) → content.js gets the video ID
               → background.js checks the cache
               → if not cached: content.js fetches the watch page,
                 pulls title / description / transcript
-              → background.js sends it to the model, caches the JSON
+              → background.js runs the on-device model (directly, or via
+                offscreen.html if the service worker can't reach it)
               → content.js shows the panel
 ```
 
@@ -35,25 +47,24 @@ hover (600 ms) → content.js gets the video ID
 |---|---|
 | `manifest.json` | Extension config (Manifest V3) |
 | `content.js` | Runs on YouTube: hover detection, transcript fetching, the panel |
-| `background.js` | Service worker: cache, prompt, API call |
+| `background.js` | Service worker: cache, prompt building, retries |
+| `ai.js` | Talks to Chrome's Prompt API (`LanguageModel`) with a JSON schema for structured output |
+| `offscreen.html` / `offscreen.js` | Hidden page that runs the model if the service worker can't |
 | `styles.css` | Panel styling |
-| `options.html` / `options.js` | Settings page for API key and model |
+| `options.html` / `options.js` | Settings: model status, one-click setup, clear cache |
 
 ## Known limitations
 
-- **Transcripts aren't always available.** Some videos have no captions, and YouTube sometimes blocks direct caption requests. When that happens the extension falls back to title and description and says so in the panel.
-- **YouTube changes its page structure often.** If hovering stops working, check the selectors in `CARD_SELECTORS` at the top of `content.js`.
-- **The cache never expires yet.** Use *Clear cache* on the options page.
-
-## Before turning it into a product
-
-- Move the API call to a small backend so users never handle an API key (the browser-direct header is fine for personal use only).
-- Add a shared cache on that backend so popular videos are only summarized once for everyone.
-- Add rate limiting and per-user usage caps.
+- **The on-device model is small.** Summaries are simpler than a large cloud model's, and long transcripts are trimmed to fit its context window (Skim retries with less text if needed).
+- **Not every computer can run it.** See requirements above; phones aren't supported.
+- **Transcripts aren't always available.** Some videos have no captions, and YouTube sometimes blocks direct caption requests. Skim then judges from the title and description and says so.
+- **YouTube changes its page structure often.** If hovering stops working, check `CARD_SELECTORS` at the top of `content.js`.
+- **Saved summaries never expire yet.** Use *Clear saved summaries* in settings.
 
 ## Roadmap
 
 - [x] v1 – hover summary
 - [x] v2 – search-match, clickbait and filler scores
-- [ ] v3 – cache expiry, settings for hover delay, keyboard toggle
-- [ ] v4 – backend + shared cache, then show friends
+- [x] v2.1 – free, on-device AI (no API key)
+- [ ] v3 – cache expiry, adjustable hover delay, keyboard toggle
+- [ ] v4 – optional cloud model for computers that can't run on-device AI
