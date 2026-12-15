@@ -19,5 +19,5 @@ Only the latest published version of Skim receives security fixes.
 - **Untrusted input is handled as text.** Video titles, descriptions, transcripts and AI answers are displayed as plain text, never as HTML, so they can't inject code into the page.
 - **Messages are checked.** Skim's background only accepts messages from Skim's own YouTube script and pages, and validates and size-limits everything they send.
 - **Prompt-injection resistant.** The AI is told that video material is untrusted and must not be obeyed, and scores are produced by fixed rules in code, with caps the AI can't override.
-- **Minimal permissions.** Storage, an offscreen page for Chrome's on-device AI, YouTube, and the Gemini API. Nothing else.
+- **Minimal permissions.** Storage, an offscreen page for the browser's on-device AI, YouTube, and the Gemini API. Nothing else.
 - **No third-party libraries**, so there's no supply chain to compromise.

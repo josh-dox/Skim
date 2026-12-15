@@ -1,0 +1,22 @@
+{
+  "name": "skim",
+  "version": "0.17.0",
+  "private": true,
+  "description": "Hover a YouTube video to see what it actually covers, and whether it answers your search.",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "lint": "eslint .",
+    "test:unit": "node --test tests/*.test.mjs",
+    "test:browser": "cd tests && python3 -m pytest -q",
+    "check": "npm run format:check && npm run lint && npm run test:unit"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.17.0",
+    "globals": "^17.15.0",
+    "prettier": "^3.10.3"
+  }
+}

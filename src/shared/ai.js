@@ -1,10 +1,11 @@
-// ai.js — talks to Chrome's built-in on-device model (Gemini Nano) through the Prompt API.
+// ai.js — talks to the browser's built-in on-device model through the Prompt API
+// (Gemini Nano in Chrome), and to Google's Gemini API.
 // Free, private and offline: nothing leaves the user's computer.
 // Loaded by the background service worker, the offscreen document and the options page.
 
 const MODEL_OPTIONS = {
   expectedInputs: [{ type: "text", languages: ["en"] }],
-  expectedOutputs: [{ type: "text", languages: ["en"] }]
+  expectedOutputs: [{ type: "text", languages: ["en"] }],
 };
 
 const SYSTEM_PROMPT =
@@ -19,7 +20,7 @@ function hasBuiltInAI() {
   return typeof LanguageModel !== "undefined";
 }
 
-// Returns "unavailable", "downloadable", "downloading" or "available" (or "unsupported" if this Chrome has no Prompt API).
+// Returns "unavailable", "downloadable", "downloading" or "available" (or "unsupported" if this browser has no Prompt API).
 async function getModelStatus() {
   if (!hasBuiltInAI()) return "unsupported";
   return LanguageModel.availability(MODEL_OPTIONS);
@@ -39,7 +40,7 @@ function buildSchema(hasQuery) {
     filler: pick("little", "some", "lots"),
     depth: pick("superficial", "basic", "thorough"),
     concrete_takeaways: { type: "integer", minimum: 0, maximum: 5 },
-    intro_ends_at: { type: "string" }
+    intro_ends_at: { type: "string" },
   };
   if (hasQuery) {
     properties.topic_match = pick("exact", "related", "different");
@@ -47,7 +48,12 @@ function buildSchema(hasQuery) {
     properties.answer_at = { type: "string" };
     properties.answer_label = { type: "string" };
   }
-  return { type: "object", properties, required: Object.keys(properties), additionalProperties: false };
+  return {
+    type: "object",
+    properties,
+    required: Object.keys(properties),
+    additionalProperties: false,
+  };
 }
 
 // For a video Skim has already summarised, a new search only needs these few answers.
@@ -57,9 +63,14 @@ function buildMatchSchema() {
     answers_search_directly: { type: "boolean" },
     answer_at: { type: "string" },
     answer_label: { type: "string" },
-    reason: { type: "string" }
+    reason: { type: "string" },
   };
-  return { type: "object", properties, required: Object.keys(properties), additionalProperties: false };
+  return {
+    type: "object",
+    properties,
+    required: Object.keys(properties),
+    additionalProperties: false,
+  };
 }
 
 // Callers pass either true/false (full questions, with or without a search) or a ready-made schema.
@@ -76,7 +87,7 @@ async function getBaseSession() {
   if (!baseSession) {
     baseSession = LanguageModel.create({
       ...MODEL_OPTIONS,
-      initialPrompts: [{ role: "system", content: SYSTEM_PROMPT }]
+      initialPrompts: [{ role: "system", content: SYSTEM_PROMPT }],
     }).catch((err) => {
       baseSession = null;
       throw err;
@@ -85,26 +96,41 @@ async function getBaseSession() {
   return baseSession;
 }
 
+// Why the on-device model can't be used at all in this browser.
+function unsupportedMessage() {
+  return BROWSER.isEdge
+    ? "Edge's built-in AI isn't available to extensions yet. Use Gemini Flash with a free key instead."
+    : "This version of Chrome doesn't have built-in AI. Update to Chrome 138 or later.";
+}
+
 // Runs one prompt on the on-device model and returns the raw JSON text.
 async function promptOnDevice(prompt, hasQuery) {
   if (!knownAvailable) {
     const status = await getModelStatus();
     if (status === "unsupported") {
-      throw new Error("This version of Chrome doesn't have built-in AI. Update to Chrome 138 or later.");
+      throw new Error(unsupportedMessage());
     }
     if (status === "unavailable") {
-      throw new Error("This computer can't run Chrome's built-in AI. See the README for hardware requirements.");
+      throw new Error(
+        `This computer can't run ${BROWSER.name}'s built-in AI. See the README for hardware requirements.`,
+      );
     }
     if (status !== "available") {
-      throw new Error("The on-device AI model isn't ready yet. Open Skim's settings and click \"Set up on-device AI\".");
+      throw new Error(
+        "The on-device AI model isn't ready yet. Open Skim's settings and click \"Set up on-device AI\".",
+      );
     }
     knownAvailable = true;
   }
 
   const base = await getBaseSession();
-  const session = typeof base.clone === "function"
-    ? await base.clone()
-    : await LanguageModel.create({ ...MODEL_OPTIONS, initialPrompts: [{ role: "system", content: SYSTEM_PROMPT }] });
+  const session =
+    typeof base.clone === "function"
+      ? await base.clone()
+      : await LanguageModel.create({
+          ...MODEL_OPTIONS,
+          initialPrompts: [{ role: "system", content: SYSTEM_PROMPT }],
+        });
   try {
     return await session.prompt(prompt, { responseConstraint: schemaFor(hasQuery) });
   } finally {
@@ -127,13 +153,15 @@ async function promptGemini(prompt, hasQuery, apiKey, model) {
       responseMimeType: "application/json",
       responseJsonSchema: schemaFor(hasQuery),
       // These questions don't need deep reasoning; less "thinking" means a much faster answer.
-      thinkingConfig: { thinkingLevel: /lite/i.test(model || DEFAULT_GEMINI_MODEL) ? "minimal" : "low" }
-    }
+      thinkingConfig: {
+        thinkingLevel: /lite/i.test(model || DEFAULT_GEMINI_MODEL) ? "minimal" : "low",
+      },
+    },
   };
   let res = await fetch(url, {
     method: "POST",
     headers: { "content-type": "application/json", "x-goog-api-key": apiKey },
-    body: JSON.stringify(body)
+    body: JSON.stringify(body),
   });
   if (res.status === 400) {
     // Older models don't know responseJsonSchema or thinking levels; JSON mode plus the prompt still works.
@@ -142,15 +170,17 @@ async function promptGemini(prompt, hasQuery, apiKey, model) {
     res = await fetch(url, {
       method: "POST",
       headers: { "content-type": "application/json", "x-goog-api-key": apiKey },
-      body: JSON.stringify(body)
+      body: JSON.stringify(body),
     });
   }
   if (!res.ok) {
     const detail = await res.text().catch(() => "");
     const err = new Error(
-      res.status === 429 ? "Gemini's free limit was reached."
-      : res.status === 403 || res.status === 401 ? "Gemini rejected the API key."
-      : `Gemini error ${res.status}`
+      res.status === 429
+        ? "Gemini's free limit was reached."
+        : res.status === 403 || res.status === 401
+          ? "Gemini rejected the API key."
+          : `Gemini error ${res.status}`,
     );
     err.status = res.status;
     if (res.status === 429) {

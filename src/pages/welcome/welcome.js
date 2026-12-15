@@ -14,8 +14,12 @@ function showStep2() {
   const gemini = settings.engine === "gemini";
   $("nanoSetup").hidden = gemini;
   $("geminiSetup").hidden = !gemini;
-  $("step2Title").textContent = gemini ? "Add your free Gemini key" : "Get Chrome's built-in AI";
-  $("step2Sub").textContent = gemini ? "Takes about a minute. No payment details needed." : "A one-time download of a few gigabytes. Use Wi-Fi.";
+  $("step2Title").textContent = gemini
+    ? "Add your free Gemini key"
+    : `Get ${BROWSER.name}'s built-in AI`;
+  $("step2Sub").textContent = gemini
+    ? "Takes about a minute. No payment details needed."
+    : "A one-time download of a few gigabytes. Use Wi-Fi.";
 }
 
 document.addEventListener("change", async (event) => {
@@ -31,14 +35,27 @@ document.addEventListener("change", async (event) => {
 async function refreshNano() {
   const status = await getModelStatus().catch(() => "unavailable");
   const text = {
-    available: ["✓ Ready. Chrome's AI is downloaded.", false],
+    available: [`✓ Ready. ${BROWSER.name}'s AI is downloaded.`, false],
     downloadable: ["Your computer can run it. Download it once to get started:", true],
-    downloading: ["Chrome is downloading the model. You can carry on to step 3.", true],
-    unavailable: ["This computer can't run Chrome's built-in AI. Choose Gemini Flash above instead.", false],
-    unsupported: ["This version of Chrome doesn't have built-in AI. Update Chrome, or choose Gemini Flash above.", false]
+    downloading: [`${BROWSER.name} is downloading the model. You can carry on to step 3.`, true],
+    unavailable: [
+      `This computer can't run ${BROWSER.name}'s built-in AI. Choose Gemini Flash above instead.`,
+      false,
+    ],
+    unsupported: [
+      BROWSER.isEdge
+        ? "Edge's built-in AI isn't available to extensions yet. Choose Gemini Flash above instead."
+        : "This version of Chrome doesn't have built-in AI. Update Chrome, or choose Gemini Flash above.",
+      false,
+    ],
   }[status] || ["", false];
   $("nanoStatus").textContent = text[0];
-  $("nanoStatus").className = status === "available" ? "hint ok" : status === "unavailable" || status === "unsupported" ? "hint error" : "hint";
+  $("nanoStatus").className =
+    status === "available"
+      ? "hint ok"
+      : status === "unavailable" || status === "unsupported"
+        ? "hint error"
+        : "hint";
   $("nanoButton").hidden = !text[1];
   return status;
 }
@@ -55,7 +72,7 @@ $("nanoButton").addEventListener("click", async () => {
           $("progressBar").style.width = `${pct}%`;
           $("progressText").textContent = `${pct}%`;
         });
-      }
+      },
     });
     session.destroy();
   } catch (err) {
@@ -79,7 +96,12 @@ $("testGemini").addEventListener("click", async () => {
   status.className = "hint";
   status.textContent = "Testing…";
   try {
-    await promptGemini("TITLE: How to study\nTRANSCRIPT: Use active recall.\n\nAnswer every field.", false, key, "");
+    await promptGemini(
+      "TITLE: How to study\nTRANSCRIPT: Use active recall.\n\nAnswer every field.",
+      false,
+      key,
+      "",
+    );
     await saveSetting("geminiKey", key);
     status.className = "hint ok";
     status.textContent = "✓ Your key works. On to step 3.";

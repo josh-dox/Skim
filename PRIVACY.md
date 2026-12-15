@@ -2,7 +2,7 @@
 
 _Last updated: December 13, 2026 (v0.14.0)_
 
-Skim is a Chrome extension that summarises and scores YouTube videos. This policy explains what data Skim handles and where it goes.
+Skim is a browser extension for Chrome and Microsoft Edge that summarises and scores YouTube videos. This policy explains what data Skim handles and where it goes.
 
 ## What Skim does not do
 
@@ -15,15 +15,16 @@ Skim is a Chrome extension that summarises and scores YouTube videos. This polic
 
 **On YouTube pages**, Skim reads the title, description and transcript of videos you hover over or that appear in your results, plus your current search terms. It uses these only to produce the summary and scores.
 
-**Stored on your computer** (in Chrome's extension storage):
-- Your settings. Most settings sync through your Chrome profile like any extension's; your Gemini API key, if you add one, is kept on this computer only and never synced.
+**Stored on your computer** (in the browser's extension storage):
+
+- Your settings. Most settings sync through your browser profile like any extension's; your Gemini API key, if you add one, is kept on this computer only and never synced.
 - Saved summaries, so repeat views don't need the AI again. You choose how long they're kept, and you can clear them at any time in Skim's settings.
 - Daily usage counts (numbers only) for the usage dashboard, kept for two weeks.
 - Your 👍 / 👎 ratings, if you give any, together with the video and the search words they were for, kept on this computer until you remove Skim. You can export them from settings.
 
 ## Where data goes
 
-**On-device mode (default):** nothing leaves your computer. Videos are analysed by Gemini Nano, the AI model built into Chrome.
+**On-device mode (default):** nothing leaves your computer. Videos are analysed by the AI model built into your browser (Gemini Nano in Chrome).
 
 **Gemini Flash mode (optional, off by default):** when you choose it and add your own API key, Skim sends the video's title, description, an excerpt of its transcript, and your search terms to Google's Gemini API to be analysed. This is governed by Google's terms for the Gemini API. On Google's free tier, Google may use this data to improve its products. Skim sends nothing else, and nothing to anyone other than Google.
 
@@ -39,7 +40,7 @@ Skim's use of the data described above is limited to providing its single purpos
 
 - Switch back to on-device mode at any time in settings.
 - Clear saved summaries at any time in settings.
-- Removing Skim from Chrome deletes all of its stored data.
+- Removing Skim from your browser deletes all of its stored data.
 
 ## Contact
 

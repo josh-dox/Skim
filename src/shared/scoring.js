@@ -2,11 +2,19 @@
 // Rules are predictable and strict; small models asked for raw scores give nearly everything 8-9.
 
 const STOPWORDS = new Set(
-  "a an the and or but to of for in on at by with from how what why when where who which is are was were be do does did can could should would i you my your me we our it its this that these those vs versus best top tips tip guide video".split(" ")
+  "a an the and or but to of for in on at by with from how what why when where who which is are was were be do does did can could should would i you my your me we our it its this that these those vs versus best top tips tip guide video".split(
+    " ",
+  ),
 );
 
 function keywords(text) {
-  return [...new Set((text.toLowerCase().match(/[a-z0-9']+/g) || []).filter((w) => w.length > 2 && !STOPWORDS.has(w)))];
+  return [
+    ...new Set(
+      (text.toLowerCase().match(/[a-z0-9']+/g) || []).filter(
+        (w) => w.length > 2 && !STOPWORDS.has(w),
+      ),
+    ),
+  ];
 }
 
 // Share of the search's keywords that actually appear in the title, description or transcript.
@@ -22,12 +30,20 @@ function keywordCoverage(query, data) {
 function titleBaitSignals(title) {
   let n = 0;
   const shouty = (title.match(/\b[A-Z]{3,}\b/g) || []).filter(
-    (w) => !/^(AI|USA|UK|NBA|NFL|CEO|DIY|TV|PC|GPU|CPU|API|SAT|ACT|MCAT|LSAT|GPA|LDS|BYU|FAQ|ASMR|HTML|CSS|SQL|AWS|NASA|FBI|CIA)$/.test(w)
+    (w) =>
+      !/^(AI|USA|UK|NBA|NFL|CEO|DIY|TV|PC|GPU|CPU|API|SAT|ACT|MCAT|LSAT|GPA|LDS|BYU|FAQ|ASMR|HTML|CSS|SQL|AWS|NASA|FBI|CIA)$/.test(
+        w,
+      ),
   );
   if (shouty.length >= 1) n++;
   if (shouty.length >= 3) n++;
   if (/!{2,}|\?{2,}|\?!/.test(title)) n++;
-  if (/(you won'?t believe|shocking|insane|secret|nobody tells you|one trick|gone wrong|must see|changed my life|destroyed|exposed|the truth about|never do this|do this now)/i.test(title)) n++;
+  if (
+    /(you won'?t believe|shocking|insane|secret|nobody tells you|one trick|gone wrong|must see|changed my life|destroyed|exposed|the truth about|never do this|do this now)/i.test(
+      title,
+    )
+  )
+    n++;
   if (/[\u{1F631}\u{1F92F}\u{1F525}\u{1F633}\u{1F480}\u{1F6A8}]/u.test(title)) n++;
   return n;
 }
@@ -36,9 +52,30 @@ const clamp = (v) => Math.max(0, Math.min(10, Math.round(v)));
 
 // How harsh Skim is. Chosen in settings; scores are recalculated instantly, no AI re-run needed.
 const STRICTNESS = {
-  lenient: { base: { exact: 7, related: 4, different: 1 }, coverageCap: 5, noTranscriptCap: 9, adCap: 4, selfPromo: 0, baitCap: 8 },
-  balanced: { base: { exact: 6, related: 3, different: 0 }, coverageCap: 4, noTranscriptCap: 8, adCap: 2, selfPromo: -1, baitCap: 7 },
-  strict: { base: { exact: 5, related: 2, different: 0 }, coverageCap: 3, noTranscriptCap: 7, adCap: 1, selfPromo: -2, baitCap: 6 }
+  lenient: {
+    base: { exact: 7, related: 4, different: 1 },
+    coverageCap: 5,
+    noTranscriptCap: 9,
+    adCap: 4,
+    selfPromo: 0,
+    baitCap: 8,
+  },
+  balanced: {
+    base: { exact: 6, related: 3, different: 0 },
+    coverageCap: 4,
+    noTranscriptCap: 8,
+    adCap: 2,
+    selfPromo: -1,
+    baitCap: 7,
+  },
+  strict: {
+    base: { exact: 5, related: 2, different: 0 },
+    coverageCap: 3,
+    noTranscriptCap: 7,
+    adCap: 1,
+    selfPromo: -2,
+    baitCap: 6,
+  },
 };
 
 // Facts about the video that the rules need, saved alongside the AI's answers.
@@ -48,7 +85,7 @@ function buildMeta(data, query) {
     hasTranscript: Boolean(data.transcript),
     timed: /\[\d+:\d\d(?::\d\d)?\]/.test(data.transcript || ""),
     lengthSeconds: Number(data.lengthSeconds || 0),
-    coverage: query ? keywordCoverage(query, data) : 1
+    coverage: query ? keywordCoverage(query, data) : 1,
   };
 }
 
@@ -82,7 +119,9 @@ function scoreAnswers(answers, meta, query, strictness = "balanced") {
   const rules = STRICTNESS[strictness] || STRICTNESS.balanced;
 
   // Promotion, in degrees. A real video with a sponsor read or a course plug is not an ad.
-  let promotion = ["none", "sponsor_segment", "self_promo", "advertisement"].includes(answers.promotion)
+  let promotion = ["none", "sponsor_segment", "self_promo", "advertisement"].includes(
+    answers.promotion,
+  )
     ? answers.promotion
     : "none";
   // Sanity check: something that teaches several concrete things in depth is a real video, not a commercial.
@@ -103,7 +142,7 @@ function scoreAnswers(answers, meta, query, strictness = "balanced") {
     promotion,
     promo_note: promotion === "none" ? "" : String(answers.promo_note || ""),
     is_advertisement: promotion === "advertisement",
-    moments: keyMoments(answers, meta, query)
+    moments: keyMoments(answers, meta, query),
   };
 
   // Clickbait: the AI's judgment of overpromising, plus title red flags.
@@ -111,7 +150,10 @@ function scoreAnswers(answers, meta, query, strictness = "balanced") {
   out.clickbait_score = clamp(over + Math.min(2, titleBaitSignals(meta.title)));
 
   // Filler (a sponsor read counts as a bit of filler).
-  out.filler_score = clamp(({ little: 2, some: 5, lots: 8 }[answers.filler] ?? 5) + (promotion === "sponsor_segment" ? 1 : 0));
+  out.filler_score = clamp(
+    ({ little: 2, some: 5, lots: 8 }[answers.filler] ?? 5) +
+      (promotion === "sponsor_segment" ? 1 : 0),
+  );
 
   // Match: built up from evidence, so a high score has to be earned.
   if (query) {

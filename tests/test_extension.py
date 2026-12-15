@@ -114,7 +114,7 @@ def test_popup_changes_apply_instantly_without_new_ai_requests(browser):
     page = open_youtube(browser)
     before = len(fake_search.gem)
     popup = browser.new_page()
-    popup.goto(f"chrome-extension://{browser.extension_id}/popup.html")
+    popup.goto(f"chrome-extension://{browser.extension_id}/src/pages/popup/popup.html")
     popup.wait_for_timeout(400)
     popup.click(".segmented label:has(input[value=strict])")
     page.wait_for_timeout(1500)
@@ -128,7 +128,7 @@ def test_api_key_never_syncs(browser):
     # An install from before v0.9 kept the key in synced storage.
     browser.worker.evaluate("chrome.storage.local.remove('geminiKey').then(() => chrome.storage.sync.set({geminiKey: 'old-synced-key'}))")
     settings = browser.new_page()
-    settings.goto(f"chrome-extension://{browser.extension_id}/options.html")
+    settings.goto(f"chrome-extension://{browser.extension_id}/src/pages/options/options.html")
     settings.wait_for_timeout(600)
     stored = browser.worker.evaluate(
         "Promise.all([chrome.storage.sync.get('geminiKey'), chrome.storage.local.get('geminiKey')])"
@@ -166,11 +166,11 @@ def test_nothing_is_read_before_consent(browser):
     page.wait_for_timeout(1200)
     assert chips(page) == [] and fake_search.gem == [] and fake_search.PROMPTS == [], "no reading or AI requests before consent"
     popup = browser.new_page()
-    popup.goto(f"chrome-extension://{browser.extension_id}/popup.html")
+    popup.goto(f"chrome-extension://{browser.extension_id}/src/pages/popup/popup.html")
     popup.wait_for_timeout(400)
     assert popup.is_visible("#consentBanner")
     welcome = browser.new_page()
-    welcome.goto(f"chrome-extension://{browser.extension_id}/welcome.html")
+    welcome.goto(f"chrome-extension://{browser.extension_id}/src/pages/welcome/welcome.html")
     welcome.wait_for_timeout(600)
     welcome.click("#agree")
     page.wait_for_timeout(2500)
@@ -224,7 +224,7 @@ def test_security_key_is_kept_from_youtube_pages_and_bad_messages_are_rejected(b
     # Local storage (with the key) is restricted to Skim's own pages and worker.
     assert browser.worker.evaluate("typeof chrome.storage.local.setAccessLevel") == "function"
     popup = browser.new_page()
-    popup.goto(f"chrome-extension://{browser.extension_id}/popup.html")
+    popup.goto(f"chrome-extension://{browser.extension_id}/src/pages/popup/popup.html")
     page_settings = popup.evaluate("chrome.runtime.sendMessage({type: 'get-settings'})")
     assert "geminiKey" not in page_settings and page_settings["hasGeminiKey"] is True
     bad = popup.evaluate("chrome.runtime.sendMessage({type: 'summarize', videoId: '../../etc', query: 'x'})")

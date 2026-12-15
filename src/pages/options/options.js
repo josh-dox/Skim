@@ -18,7 +18,8 @@ function toast(text) {
 // ---------- Generic settings binding ----------
 function readValue(el) {
   if (el.type === "checkbox") return el.checked;
-  if (el.type === "range" || el.type === "number" || "number" in el.dataset) return Number(el.value) || 0;
+  if (el.type === "range" || el.type === "number" || "number" in el.dataset)
+    return Number(el.value) || 0;
   return el.value.trim();
 }
 
@@ -47,9 +48,12 @@ document.addEventListener("input", (event) => {
 
 // ---------- Things that depend on settings ----------
 const STRICTNESS_HINTS = {
-  lenient: "Gives videos the benefit of the doubt. Only obvious ads and off-topic videos score low.",
-  balanced: "Recommended. Good videos score well; ads, clickbait and off-topic videos are marked down.",
-  strict: "High scores must be earned. Self-promotion and missing transcripts count against a video."
+  lenient:
+    "Gives videos the benefit of the doubt. Only obvious ads and off-topic videos score low.",
+  balanced:
+    "Recommended. Good videos score well; ads, clickbait and off-topic videos are marked down.",
+  strict:
+    "High scores must be earned. Self-promotion and missing transcripts count against a video.",
 };
 
 function paintRange(input) {
@@ -75,7 +79,11 @@ function updateDerived() {
 
   const hero = $("heroEngine");
   const missingKey = gemini && !settings.geminiKey;
-  $("heroEngineText").textContent = missingKey ? "Gemini Flash · add a key" : gemini ? "Gemini Flash" : "On-device AI";
+  $("heroEngineText").textContent = missingKey
+    ? "Gemini Flash · add a key"
+    : gemini
+      ? "Gemini Flash"
+      : "On-device AI";
   hero.classList.toggle("warn", missingKey);
   renderUsage();
 }
@@ -119,7 +127,11 @@ async function renderUsage() {
       const total = (d.gemini || 0) + (d.nano || 0) + (d.cached || 0);
       bar.style.height = `${Math.max(4, (total / max) * 100)}%`;
       bar.title = `${d.gemini || 0} Gemini · ${d.nano || 0} on-device · ${d.cached || 0} from memory`;
-      for (const [cls, n] of [["g", d.gemini], ["n", d.nano], ["c", d.cached]]) {
+      for (const [cls, n] of [
+        ["g", d.gemini],
+        ["n", d.nano],
+        ["c", d.cached],
+      ]) {
         if (!n) continue;
         const seg = document.createElement("i");
         seg.className = cls;
@@ -127,10 +139,11 @@ async function renderUsage() {
         bar.append(seg);
       }
       const label = document.createElement("span");
-      label.textContent = i === 6 ? "Today" : d.date.toLocaleDateString(undefined, { weekday: "short" });
+      label.textContent =
+        i === 6 ? "Today" : d.date.toLocaleDateString(undefined, { weekday: "short" });
       col.append(bar, label);
       return col;
-    })
+    }),
   );
 }
 
@@ -158,7 +171,7 @@ $("testGemini").addEventListener("click", async () => {
       "TITLE: How to study for exams\nTRANSCRIPT: Use active recall and spaced repetition.\n\nAnswer every field.",
       false,
       key,
-      $("geminiModel").value.trim()
+      $("geminiModel").value.trim(),
     );
     status.className = "hint ok";
     status.textContent = `✓ Key works. Answered in ${((performance.now() - started) / 1000).toFixed(1)}s.`;
@@ -171,10 +184,28 @@ $("testGemini").addEventListener("click", async () => {
 // ---------- On-device model status ----------
 const MESSAGES = {
   available: ["Ready", "ok", "Downloaded and ready to use."],
-  downloadable: ["Not set up", "warn", "Download Chrome's AI model once (a few gigabytes) to use it or as a backup."],
-  downloading: ["Downloading", "warn", "Chrome is downloading the model. You can keep browsing."],
-  unavailable: ["Not supported", "bad", "This computer can't run Chrome's built-in AI. Use Gemini Flash instead."],
-  unsupported: ["Update Chrome", "bad", "Update Chrome to version 138 or later, or use Gemini Flash."]
+  downloadable: [
+    "Not set up",
+    "warn",
+    `Download ${BROWSER.name}'s AI model once (a few gigabytes) to use it or as a backup.`,
+  ],
+  downloading: [
+    "Downloading",
+    "warn",
+    `${BROWSER.name} is downloading the model. You can keep browsing.`,
+  ],
+  unavailable: [
+    "Not supported",
+    "bad",
+    `This computer can't run ${BROWSER.name}'s built-in AI. Use Gemini Flash instead.`,
+  ],
+  unsupported: BROWSER.isEdge
+    ? [
+        "Not available",
+        "bad",
+        "Edge's built-in AI isn't available to extensions yet. Use Gemini Flash instead.",
+      ]
+    : ["Update Chrome", "bad", "Update Chrome to version 138 or later, or use Gemini Flash."],
 };
 
 function setProgress(fraction) {
@@ -196,7 +227,8 @@ async function refreshModel() {
   $("status").className = `pill ${cls}`;
   $("detail").textContent = detail;
   $("setup").hidden = !(status === "downloadable" || status === "downloading");
-  $("setup").textContent = status === "downloading" ? "Show download progress" : "Set up on-device AI";
+  $("setup").textContent =
+    status === "downloading" ? "Show download progress" : "Set up on-device AI";
   if (status === "available") $("progressWrap").hidden = true;
   return status;
 }
@@ -209,7 +241,7 @@ $("setup").addEventListener("click", async () => {
       ...MODEL_OPTIONS,
       monitor(m) {
         m.addEventListener("downloadprogress", (e) => setProgress(e.loaded));
-      }
+      },
     });
     session.destroy();
     setProgress(1);
@@ -262,6 +294,11 @@ chrome.storage.onChanged.addListener((changes, area) => {
 });
 
 // ---------- Start ----------
+if (BROWSER.isEdge) {
+  $("nanoDescription").textContent =
+    "Built into Edge. Offline and free, but slower, and not yet available in every version.";
+}
+
 getSettings().then((loaded) => {
   settings = loaded;
   fillControls();

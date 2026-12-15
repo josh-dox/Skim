@@ -29,7 +29,11 @@ function paintRange() {
 function updateDerived() {
   $("consentBanner").hidden = settings.consented;
   $("body").classList.toggle("off", !settings.enabled || !settings.consented);
-  $("stateText").textContent = !settings.consented ? "Waiting for your OK" : settings.enabled ? "On for YouTube" : "Paused";
+  $("stateText").textContent = !settings.consented
+    ? "Waiting for your OK"
+    : settings.enabled
+      ? "On for YouTube"
+      : "Paused";
   $("prefetchControls").classList.toggle("disabled", !settings.prefetch);
   $("keyWarning").hidden = !(settings.engine === "gemini" && !settings.geminiKey);
   paintRange();
@@ -67,11 +71,13 @@ async function renderUsage() {
   $("statCached").textContent = today.cached || 0;
   const showCap = settings.engine === "gemini" && settings.geminiDailyCap > 0;
   $("capText").hidden = !showCap;
-  if (showCap) $("capText").textContent = `${today.gemini || 0} of ${settings.geminiDailyCap} Gemini requests used today`;
+  if (showCap)
+    $("capText").textContent =
+      `${today.gemini || 0} of ${settings.geminiDailyCap} Gemini requests used today`;
 }
 
 $("openWelcome").addEventListener("click", () => {
-  chrome.tabs.create({ url: "welcome.html" });
+  chrome.tabs.create({ url: chrome.runtime.getURL("src/pages/welcome/welcome.html") });
   window.close();
 });
 
@@ -107,7 +113,8 @@ async function checkPage() {
     el.textContent = "Skim is paused on YouTube.";
   } else if (h.cards === 0 && h.secondsOnPage > 5 && videoPages.includes(h.pageType)) {
     el.className = "status warn";
-    el.textContent = "Skim can't find any videos on this page. YouTube may have changed its layout. Please use Report a problem below.";
+    el.textContent =
+      "Skim can't find any videos on this page. YouTube may have changed its layout. Please use Report a problem below.";
   } else if (h.errors > 0 && h.read === 0) {
     el.className = "status warn";
     el.textContent = `Skim ran into a problem here: ${h.lastError || "unknown error"}`;
@@ -118,7 +125,9 @@ async function checkPage() {
     el.className = "status ok";
     el.textContent = `✓ Working: ${h.read} video${h.read === 1 ? "" : "s"} read on this page.`;
   } else {
-    el.textContent = h.cards ? `Ready: ${h.cards} videos found. Hover one, or wait for pre-loading.` : "Waiting for videos to appear…";
+    el.textContent = h.cards
+      ? `Ready: ${h.cards} videos found. Hover one, or wait for pre-loading.`
+      : "Waiting for videos to appear…";
   }
 }
 
@@ -132,12 +141,16 @@ $("report").addEventListener("click", (event) => {
     "",
     "**Details** (filled in by Skim; edit anything you don't want to share)",
     `- Skim: v${chrome.runtime.getManifest().version}`,
-    `- Chrome: ${navigator.userAgent.match(/Chrome\/([\d.]+)/)?.[1] || "?"}`,
+    `- Browser: ${BROWSER.name} ${BROWSER.version}`,
     `- Engine: ${settings.engine === "gemini" ? "Gemini Flash" : "On-device"} · Strictness: ${settings.strictness}`,
-    pageHealth ? `- Page type: ${h.pageType} · Videos found: ${h.cards}, read: ${h.read}, without transcript: ${h.noTranscript}, errors: ${h.errors}` : "- Not on a YouTube page",
-    h.lastError ? `- Last error: ${h.lastError}` : ""
+    pageHealth
+      ? `- Page type: ${h.pageType} · Videos found: ${h.cards}, read: ${h.read}, without transcript: ${h.noTranscript}, errors: ${h.errors}`
+      : "- Not on a YouTube page",
+    h.lastError ? `- Last error: ${h.lastError}` : "",
   ].join("\n");
-  chrome.tabs.create({ url: `https://github.com/josh-dox/Skim/issues/new?title=${encodeURIComponent("Problem: ")}&body=${encodeURIComponent(body)}` });
+  chrome.tabs.create({
+    url: `https://github.com/josh-dox/Skim/issues/new?title=${encodeURIComponent("Problem: ")}&body=${encodeURIComponent(body)}`,
+  });
   window.close();
 });
 
