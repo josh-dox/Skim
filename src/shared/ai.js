@@ -83,6 +83,25 @@ function schemaFor(spec) {
 let baseSession = null;
 let knownAvailable = false;
 
+// While loaded, the on-device model can hold gigabytes of memory. It's released after a minute
+// with no prompts, and loads again on the next one.
+const MODEL_IDLE_MS = 60 * 1000;
+let promptsRunning = 0;
+let releaseTimer = null;
+
+function releaseModelLater() {
+  clearTimeout(releaseTimer);
+  releaseTimer = setTimeout(releaseModel, MODEL_IDLE_MS);
+}
+
+async function releaseModel() {
+  if (promptsRunning > 0 || !baseSession) return;
+  const loading = baseSession;
+  baseSession = null;
+  const session = await loading.catch(() => null);
+  session?.destroy();
+}
+
 async function getBaseSession() {
   if (!baseSession) {
     baseSession = LanguageModel.create({
@@ -123,18 +142,23 @@ async function promptOnDevice(prompt, hasQuery) {
     knownAvailable = true;
   }
 
-  const base = await getBaseSession();
-  const session =
-    typeof base.clone === "function"
-      ? await base.clone()
-      : await LanguageModel.create({
-          ...MODEL_OPTIONS,
-          initialPrompts: [{ role: "system", content: SYSTEM_PROMPT }],
-        });
+  promptsRunning++;
+  clearTimeout(releaseTimer);
+  let session = null;
   try {
+    const base = await getBaseSession();
+    session =
+      typeof base.clone === "function"
+        ? await base.clone()
+        : await LanguageModel.create({
+            ...MODEL_OPTIONS,
+            initialPrompts: [{ role: "system", content: SYSTEM_PROMPT }],
+          });
     return await session.prompt(prompt, { responseConstraint: schemaFor(hasQuery) });
   } finally {
-    session.destroy();
+    session?.destroy();
+    promptsRunning--;
+    if (promptsRunning === 0) releaseModelLater();
   }
 }
 

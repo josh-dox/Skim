@@ -1,6 +1,6 @@
 {
   "name": "skim",
-  "version": "0.17.0",
+  "version": "0.18.0",
   "private": true,
   "description": "Hover a YouTube video to see what it actually covers, and whether it answers your search.",
   "license": "MIT",
@@ -11,7 +11,8 @@
     "lint": "eslint .",
     "test:unit": "node --test tests/*.test.mjs",
     "test:browser": "cd tests && python3 -m pytest -q",
-    "check": "npm run format:check && npm run lint && npm run test:unit"
+    "check": "npm run format:check && npm run lint && npm run test:unit",
+    "measure": "python3 scripts/measure.py"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

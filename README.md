@@ -5,7 +5,7 @@
 <h3 align="center">See what a YouTube video is really about — before you click.</h3>
 
 <p align="center">
-  <img alt="Version" src="https://img.shields.io/badge/version-0.17.0-e50b0b?style=flat-square">
+  <img alt="Version" src="https://img.shields.io/badge/version-0.18.0-e50b0b?style=flat-square">
   <img alt="Chrome" src="https://img.shields.io/badge/Chrome-138%2B-e50b0b?style=flat-square&logo=googlechrome&logoColor=white">
   <img alt="Edge" src="https://img.shields.io/badge/Edge-138%2B-e50b0b?style=flat-square&logo=microsoftedge&logoColor=white">
   <img alt="Manifest V3" src="https://img.shields.io/badge/Manifest-V3-444?style=flat-square">
@@ -23,24 +23,25 @@ Skim is a browser extension for Chrome and Microsoft Edge that reads a video's t
 
 ## ✨ Features
 
-|                                |                                                                                                                                                                            |
-| ------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Hover summaries**            | A verdict and two-sentence summary of what the video actually covers.                                                                                                      |
-| **Jump to the good part**      | "Answer at 3:42" and "Skip intro" buttons open the video right where it matters, using the creator's chapters when there are any.                                          |
-| **Dim poor matches**           | Optionally fades weak videos and ads so the good ones stand out.                                                                                                           |
-| **Rate it**                    | 👍 / 👎 on each summary builds your own accuracy record, which you can export.                                                                                             |
-| **Honest scores**              | _Matches your search_, _Clickbait_ and _Filler_, each out of 10, with a one-line reason.                                                                                   |
-| **Score chips**                | Every video on the page gets a coloured chip on its thumbnail, so you can scan results without hovering.                                                                   |
-| **Reads the transcript**       | Judges what's actually said, not just the title. The panel tells you when it read the transcript.                                                                          |
-| **Ad-aware**                   | Skips ads entirely, and tells a sponsor read or a course plug apart from a real sales pitch.                                                                               |
-| **Pre-loading**                | Summarises the videos on screen in the background, and keeps going as you scroll, so answers are waiting before you hover.                                                 |
-| **Your choice of AI**          | Private on-device AI, or fast Gemini Flash with a free key.                                                                                                                |
-| **Adjustable strictness**      | Lenient, Balanced or Strict scoring, switchable at any time.                                                                                                               |
-| **Quick controls**             | Click Skim's toolbar icon to pause it, switch AI or strictness, and tune pre-loading. Changes apply instantly.                                                             |
-| **Remembers videos**           | A video summarised once is instant everywhere else: the home page and sidebar reuse it, and a new search only asks the quick "does it match?" questions.                   |
-| **Keyboard shortcut**          | <kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>S</kbd> turns Skim on or off (change it at `chrome://extensions/shortcuts`, or `edge://extensions/shortcuts` in Edge).            |
-| **Status and problem reports** | The pop-up shows how Skim is doing on the open page and warns if YouTube's layout changes. "Report a problem" opens a pre-filled GitHub issue with technical details only. |
-| **Usage dashboard**            | See today's requests, set a daily cap, and watch how much memory saves you.                                                                                                |
+|                                |                                                                                                                                                                                                 |
+| ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Hover summaries**            | A verdict and two-sentence summary of what the video actually covers.                                                                                                                           |
+| **Jump to the good part**      | "Answer at 3:42" and "Skip intro" buttons open the video right where it matters, using the creator's chapters when there are any.                                                               |
+| **Dim poor matches**           | Optionally fades weak videos and ads so the good ones stand out.                                                                                                                                |
+| **Rate it**                    | 👍 / 👎 on each summary builds your own accuracy record, which you can export.                                                                                                                  |
+| **Honest scores**              | _Matches your search_, _Clickbait_ and _Filler_, each out of 10, with a one-line reason.                                                                                                        |
+| **Score chips**                | Every video on the page gets a coloured chip on its thumbnail, so you can scan results without hovering.                                                                                        |
+| **Reads the transcript**       | Judges what's actually said, not just the title. The panel tells you when it read the transcript.                                                                                               |
+| **Ad-aware**                   | Skips ads entirely, and tells a sponsor read or a course plug apart from a real sales pitch.                                                                                                    |
+| **Pre-loading**                | Summarises the videos on screen in the background, and keeps going as you scroll, so answers are waiting before you hover.                                                                      |
+| **Your choice of AI**          | Private on-device AI, or fast Gemini Flash with a free key.                                                                                                                                     |
+| **Adjustable strictness**      | Lenient, Balanced or Strict scoring, switchable at any time.                                                                                                                                    |
+| **Quick controls**             | Click Skim's toolbar icon to pause it, switch AI or strictness, and tune pre-loading. Changes apply instantly.                                                                                  |
+| **Remembers videos**           | A video summarised once is instant everywhere else: the home page and sidebar reuse it, and a new search only asks the quick "does it match?" questions.                                        |
+| **Keyboard shortcut**          | <kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>S</kbd> turns Skim on or off (change it at `chrome://extensions/shortcuts`, or `edge://extensions/shortcuts` in Edge).                                 |
+| **Status and problem reports** | The pop-up shows how Skim is doing on the open page and warns if YouTube's layout changes. "Report a problem" opens a pre-filled GitHub issue with technical details only.                      |
+| **Usage dashboard**            | See today's requests, set a daily cap, and watch how much memory saves you.                                                                                                                     |
+| **Light on your computer**     | Adds about half a megabyte to a YouTube page. The on-device model is unloaded after a minute without use, pre-loading pauses in background tabs, and stored summaries are capped at about 2 MB. |
 
 ## ⚙️ Settings
 
@@ -186,6 +187,7 @@ To work on the code, load the folder as an unpacked extension, make your change,
 npm install
 npm run format   # tidy formatting with Prettier
 npm run check    # formatting, ESLint and the unit tests
+python scripts/measure.py   # memory and processor use, with and without Skim
 ```
 
 ---

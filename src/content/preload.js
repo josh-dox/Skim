@@ -7,6 +7,9 @@
 // loading as you scroll. Videos you scroll past before they start are dropped from the queue.
 
 const PAGE_PREFETCH_CAP = 40; // never pre-load more than this many videos on one page
+const ON_DEVICE_PAGE_CAP = 12; // fewer when the AI runs on this computer, to keep it light
+
+// Nothing is pre-loaded in a tab you aren't looking at; it picks up when you come back.
 
 const queue = []; // video IDs waiting to start
 let queued = new Set(); // every video ID queued on this page (waiting, running or done)
@@ -26,7 +29,7 @@ function enqueue(videoId) {
 }
 
 function pump() {
-  while (workers < PREFETCH_CONCURRENCY && queue.length) {
+  while (!document.hidden && workers < PREFETCH_CONCURRENCY && queue.length) {
     const videoId = queue.shift();
     workers++;
     startedOnPage++;
@@ -46,8 +49,9 @@ function visibleCardsForVideo(videoId) {
 
 // Queue the on-screen videos that haven't been read yet.
 function fill() {
-  if (!prefetchEnabled || !extensionAlive()) return;
-  const pageCap = prefetchOnScroll ? PAGE_PREFETCH_CAP : PREFETCH_LIMIT;
+  if (!prefetchEnabled || document.hidden || !extensionAlive()) return;
+  const scrollCap = onDevice ? ON_DEVICE_PAGE_CAP : PAGE_PREFETCH_CAP;
+  const pageCap = prefetchOnScroll ? scrollCap : PREFETCH_LIMIT;
 
   // Drop waiting videos that have scrolled out of view, so on-screen ones go first.
   const onScreen = new Set([...visible].map(getVideoId).filter(Boolean));
@@ -137,7 +141,12 @@ function observeCards() {
   fill();
 }
 
-setInterval(() => extensionAlive() && registerNewCards(), 3000); // cheap safety net: only touches new cards
+setInterval(() => !document.hidden && extensionAlive() && registerNewCards(), 3000); // cheap safety net: only touches new cards
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) return;
+  pump();
+  fill();
+});
 
 // YouTube is a single-page app: start fresh when the page or search changes.
 function resetPage(delay = 0) {

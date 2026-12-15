@@ -29,6 +29,7 @@ let showBadges = true;
 let showDiagnostics = false;
 let prefetchOnScroll = true;
 let dimPoor = false;
+let onDevice = true; // true when the AI runs on this computer rather than Gemini's servers
 
 let skimEnabled = true;
 let appliedSettings = null;
@@ -43,7 +44,8 @@ function applySettings(settings) {
   prefetchOnScroll = settings.prefetchOnScroll;
   showBadges = settings.showBadges;
   dimPoor = skimEnabled && settings.dimPoor;
-  MAX_TRANSCRIPT_CHARS = settings.engine === "gemini" ? 20000 : 6000; // cloud model reads more, still fast
+  onDevice = !(settings.engine === "gemini" && settings.hasGeminiKey);
+  MAX_TRANSCRIPT_CHARS = onDevice ? 6000 : 20000; // the cloud model reads more and is still fast
   appliedSettings = settings;
 }
 

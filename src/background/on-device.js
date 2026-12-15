@@ -21,6 +21,7 @@ async function ensureOffscreen() {
 }
 
 async function runModel(prompt, hasQuery) {
+  clearTimeout(offscreenCloseTimer);
   if (hasBuiltInAI()) {
     return promptOnDevice(prompt, hasQuery);
   }
@@ -42,15 +43,39 @@ async function runModel(prompt, hasQuery) {
 
 // The on-device model works best one prompt at a time, so prompts wait in a queue.
 // Whatever the user is hovering over goes to the front.
+// Pre-loads rest briefly between prompts, so the model never runs flat out in the background;
+// a hover ends the rest straight away.
 const modelQueue = [];
 let modelBusy = false;
+const PRELOAD_REST_MS = 1500;
+let endRest = null;
 
 function enqueueModel(videoId, priority, task) {
   return new Promise((resolve, reject) => {
-    const item = { videoId, task, resolve, reject };
+    const item = { videoId, task, resolve, reject, priority };
     priority ? modelQueue.unshift(item) : modelQueue.push(item);
+    if (priority) endRest?.();
     drainModelQueue();
   });
+}
+
+function restBetweenPreloads() {
+  return new Promise((resolve) => {
+    endRest = resolve;
+    setTimeout(resolve, PRELOAD_REST_MS);
+  }).finally(() => (endRest = null));
+}
+
+// The offscreen page is closed once the model has been released (see MODEL_IDLE_MS in ai.js).
+let offscreenCloseTimer = null;
+
+function closeOffscreenLater() {
+  clearTimeout(offscreenCloseTimer);
+  offscreenCloseTimer = setTimeout(async () => {
+    if (modelBusy || modelQueue.length) return;
+    if (await chrome.offscreen.hasDocument())
+      await chrome.offscreen.closeDocument().catch(() => {});
+  }, MODEL_IDLE_MS + 5000);
 }
 
 function prioritize(videoId) {
@@ -62,7 +87,12 @@ function prioritize(videoId) {
     pumpGemini();
   }
   const i = modelQueue.findIndex((item) => item.videoId === videoId);
-  if (i > 0) modelQueue.unshift(...modelQueue.splice(i, 1));
+  if (i >= 0) {
+    const [item] = modelQueue.splice(i, 1);
+    item.priority = true;
+    modelQueue.unshift(item);
+    endRest?.();
+  }
 }
 
 async function drainModelQueue() {
@@ -75,6 +105,8 @@ async function drainModelQueue() {
     } catch (err) {
       item.reject(err);
     }
+    if (modelQueue.length && !modelQueue[0].priority) await restBetweenPreloads();
   }
   modelBusy = false;
+  closeOffscreenLater();
 }

@@ -231,3 +231,63 @@ def test_security_key_is_kept_from_youtube_pages_and_bad_messages_are_rejected(b
     assert "error" in bad
     # The YouTube script still works without ever seeing the key.
     assert any(c.startswith("GOOD123:") for c in chips(page))
+
+
+def test_cache_is_capped_oldest_first(browser):
+    stored = browser.worker.evaluate(
+        """(async () => {
+            const entries = {};
+            for (let i = 0; i < MAX_CACHED_RESULTS + 50; i++) entries[`${CACHE_PREFIX}VID${i}:`] = { answers: {}, savedAt: Date.now() - 1000 + i };
+            await chrome.storage.local.set(entries);
+            await pruneCache();
+            const keys = Object.keys(await chrome.storage.local.get(null)).filter((k) => k.startsWith(CACHE_PREFIX));
+            return { count: keys.length, oldestKept: keys.includes(`${CACHE_PREFIX}VID0:`), newestKept: keys.includes(`${CACHE_PREFIX}VID${MAX_CACHED_RESULTS + 49}:`) };
+        })()"""
+    )
+    assert stored == {"count": 2000, "oldestKept": False, "newestKept": True}, stored
+
+
+def test_preloads_rest_between_ai_runs_but_hovers_skip_the_wait(browser):
+    timings = browser.worker.evaluate(
+        """(async () => {
+            const t0 = Date.now(), done = {};
+            const job = (name) => enqueueModel(name, false, async () => { done[name] = Date.now() - t0; });
+            const a = job('A'), b = job('B');
+            await a;
+            await new Promise((r) => setTimeout(r, 200)); // B is resting now
+            await enqueueModel('HOVER', true, async () => { done.HOVER = Date.now() - t0; });
+            await b;
+            return done;
+        })()"""
+    )
+    assert timings["HOVER"] < 1000, timings  # a hover isn't held up by the rest
+    assert timings["B"] >= timings["HOVER"], timings  # and goes ahead of waiting pre-loads
+
+
+def test_on_device_model_is_released_when_idle(browser):
+    # Test browsers have no built-in AI, so a stand-in model records what Skim does with it.
+    result = browser.worker.evaluate(
+        """(async () => {
+            const log = { baseDestroyed: false };
+            globalThis.LanguageModel = {
+                availability: async () => 'available',
+                create: async () => ({
+                    clone: async () => ({ prompt: async () => '{}', destroy() {} }),
+                    destroy() { log.baseDestroyed = true; },
+                }),
+            };
+            knownAvailable = false;
+            await promptOnDevice('test', false);
+            log.loadedAfterPrompt = baseSession !== null;
+            log.releaseScheduled = releaseTimer !== null;
+            await releaseModel(); // what the idle timer runs after a minute
+            log.releasedAfterIdle = baseSession === null;
+            return log;
+        })()"""
+    )
+    assert result == {
+        "baseDestroyed": True,
+        "loadedAfterPrompt": True,
+        "releaseScheduled": True,
+        "releasedAfterIdle": True,
+    }, result
